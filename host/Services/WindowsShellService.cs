@@ -39,6 +39,8 @@ public sealed class WindowsShellService
     private const long WS_EX_TOOLWINDOW = 0x00000080L;
 
     public const int WM_HOTKEY = 0x0312;
+    public const int WM_WINDOWPOSCHANGING = 0x0046;
+    public static readonly IntPtr HWND_BOTTOM = new(1);
     public const uint MOD_ALT = 0x0001;
     public const uint MOD_CONTROL = 0x0002;
     public const uint VK_SPACE = 0x20;
@@ -51,7 +53,7 @@ public sealed class WindowsShellService
     private const byte VK_MEDIA_PLAY_PAUSE = 0xB3;
     private const uint KEYEVENTF_KEYUP = 0x0002;
     private const string RUN_KEY_PATH = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    private const string RUN_VALUE_NAME = "StrataDesktop";
+    private const string RUN_VALUE_NAME = "ChamGUI";
 
     private static bool _windowsHidden;
     private ulong _prevIdleTime;
@@ -354,6 +356,157 @@ public sealed class WindowsShellService
             case "browser":
                 Launch("https://www.google.com");
                 break;
+            case "phone":
+                Launch("ms-phone:");
+                break;
+            case "messages":
+                Launch("https://messages.google.com/web");
+                break;
+            case "gallery":
+                Launch("ms-photos:");
+                break;
+            case "camera":
+            case "camera-photo":
+            case "camera-video":
+            case "camera-selfie":
+                Launch("microsoft.windows.camera:");
+                break;
+            case "camera-obs":
+                try { Launch(@"C:\Users\chase\OneDrive\Desktop\OBS Studio.lnk"); } catch { Launch("microsoft.windows.camera:"); }
+                break;
+            case "roomba-cleanup":
+                Launch("ms-settings:storagesense");
+                break;
+            case "media-crunchyroll":
+                Launch("https://www.crunchyroll.com");
+                break;
+            case "media-directv":
+                Launch("https://stream.directv.com");
+                break;
+            case "media-netflix":
+                Launch("https://www.netflix.com");
+                break;
+            case "media-amazon":
+                Launch("https://www.primevideo.com");
+                break;
+            case "media-yttv":
+                Launch("https://tv.youtube.com");
+                break;
+            case "music-ytmusic":
+                Launch("https://music.youtube.com");
+                break;
+            case "music-spotify":
+                Launch("https://open.spotify.com");
+                break;
+            case "music-soundcloud":
+                Launch("https://soundcloud.com");
+                break;
+            case "calculator":
+                Launch("calc.exe");
+                break;
+            case "calendar":
+                Launch("https://calendar.google.com");
+                break;
+            case "voice-recorder":
+                Launch("ms-callrecording:");
+                break;
+            case "xbox-app":
+                try { Launch(@"C:\Users\chase\OneDrive\Desktop\Xbox.lnk"); } catch { Launch("https://www.xbox.com"); }
+                break;
+            case "xbox-cloud":
+                Launch("https://www.xbox.com/play");
+                break;
+            case "xbox-game-gui":
+                try { Launch(@"G:\My Drive\Antigravity\Projects\game mods\LAUNCH_XBOX_GUI.bat"); } catch { Launch("https://github.com/Chammin00/game-library"); }
+                break;
+            case "antigravity":
+                try { Launch(@"C:\Users\chase\AppData\Local\Programs\Antigravity\Antigravity.exe"); } catch { Launch("https://antigravity.google"); }
+                break;
+            case "contacts":
+            case "google-contacts":
+                Launch("https://contacts.google.com");
+                break;
+            case "google-gmail":
+                Launch("https://mail.google.com");
+                break;
+            case "google-drive":
+                Launch("https://drive.google.com");
+                break;
+            case "google-docs":
+                Launch("https://docs.google.com");
+                break;
+            case "google-sheets":
+                Launch("https://sheets.google.com");
+                break;
+            case "google-slides":
+                Launch("https://slides.google.com");
+                break;
+            case "google-calendar":
+                Launch("https://calendar.google.com");
+                break;
+            case "google-maps":
+                Launch("https://maps.google.com");
+                break;
+            case "google-photos":
+                Launch("https://photos.google.com");
+                break;
+            case "google-keep":
+                Launch("https://keep.google.com");
+                break;
+            case "google-meet":
+                Launch("https://meet.google.com");
+                break;
+            case "google-chrome":
+                try { Launch("chrome.exe"); } catch { Launch("https://www.google.com"); }
+                break;
+            case "google-play":
+                Launch("https://play.google.com");
+                break;
+            case "google-youtube":
+                Launch("https://www.youtube.com/@chaseham00");
+                break;
+            case "google-messages":
+                Launch("https://messages.google.com/web");
+                break;
+            case "google-voice":
+                Launch("https://voice.google.com");
+                break;
+            case "google-translate":
+                Launch("https://translate.google.com");
+                break;
+            case "google-news":
+                Launch("https://news.google.com");
+                break;
+            case "google-notebooklm":
+                Launch("https://notebooklm.google.com");
+                break;
+            case "google-aistudio":
+                Launch("https://aistudio.google.com");
+                break;
+            case "google-gemini":
+                Launch("https://gemini.google.com");
+                break;
+            case "dial-number":
+                Launch("ms-phone:");
+                break;
+            case "sms-number":
+                Launch("https://messages.google.com/web");
+                break;
+            case "song-search":
+                Launch("https://www.google.com/search?q=hum+to+search");
+                break;
+            case "screen-record":
+                Launch("ms-screenclip:");
+                break;
+            case "dnd-settings":
+                Launch("ms-settings:quiethours");
+                break;
+            case "notification-access":
+                Launch("ms-settings:notifications");
+                break;
+            case "app-pair":
+                Launch("https://antigravity.google");
+                break;
             case "media-play-pause":
                 SendMediaKey(VK_MEDIA_PLAY_PAUSE);
                 break;
@@ -547,4 +700,32 @@ public sealed class WindowsShellService
 
     [DllImport("user32.dll")]
     private static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern bool SetWindowPos(
+        IntPtr hWnd,
+        IntPtr hWndInsertAfter,
+        int x,
+        int y,
+        int cx,
+        int cy,
+        uint uFlags);
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct WINDOWPOS
+    {
+        public IntPtr hwnd;
+        public IntPtr hwndInsertAfter;
+        public int x;
+        public int y;
+        public int cx;
+        public int cy;
+        public uint flags;
+    }
+
+    public const uint SWP_NOSIZE = 0x0001;
+    public const uint SWP_NOMOVE = 0x0002;
+    public const uint SWP_NOZORDER = 0x0004;
+    public const uint SWP_NOACTIVATE = 0x0010;
+    public const uint SWP_SHOWWINDOW = 0x0040;
 }

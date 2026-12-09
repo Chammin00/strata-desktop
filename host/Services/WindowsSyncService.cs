@@ -144,7 +144,27 @@ public sealed class WindowsSyncService : IDisposable
     public void OpenPath(string path)
     {
         if (string.IsNullOrWhiteSpace(path)) return;
-        Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+
+        string ext = Path.GetExtension(path).ToLowerInvariant();
+        string? workDir = File.Exists(path) ? Path.GetDirectoryName(path) : null;
+
+        if (ext == ".ps1")
+        {
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = "powershell.exe",
+                Arguments = $"-NoProfile -ExecutionPolicy Bypass -File \"{path}\"",
+                WorkingDirectory = workDir ?? Environment.CurrentDirectory,
+                UseShellExecute = true
+            });
+            return;
+        }
+
+        Process.Start(new ProcessStartInfo(path)
+        {
+            WorkingDirectory = workDir ?? Environment.CurrentDirectory,
+            UseShellExecute = true
+        });
     }
 
     public void RevealInExplorer(string path)

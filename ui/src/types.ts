@@ -1,8 +1,24 @@
+export interface DisplayInfo {
+  id: string;
+  label: string;
+  width: number;
+  height: number;
+  isPrimary: boolean;
+  isUltrawide: boolean;
+}
+
 export interface ShellState {
   replaceMode: boolean;
   isVisible: boolean;
   hotkey: string;
+  platform?: 'windows' | 'android';
+  posture?: 'cover' | 'unfolded' | 'flex';
+  hingeRatio?: number;
   wallpaperUrl: string | null;
+  deskTextureUrl?: string | null;
+  deskTextures?: Record<string, string | null>;
+  displays?: DisplayInfo[];
+  selectedDisplayId?: string;
   autoStartEnabled?: boolean;
 }
 
@@ -34,9 +50,11 @@ export interface QuickFolder {
 
 export interface FeaturedItem {
   id: string;
+  workspaceId: string;
+  workspaceName: string;
   name: string;
   path: string;
-  kind: 'app' | 'folder' | 'shortcut' | 'file';
+  kind: 'app' | 'folder' | 'shortcut' | 'file' | 'web';
   category: string;
   iconUrl: string | null;
 }
@@ -57,11 +75,102 @@ export interface SystemTelemetry {
   memoryTotalGb: number;
   batteryPercent: number | null;
   isCharging: boolean | null;
+  batteryTempF?: number | null;
+  storagePercent?: number;
+  torchEnabled?: boolean;
+  keepAwake?: boolean;
+  ringerMode?: 'normal' | 'vibrate' | 'silent';
+  brightnessPercent?: number;
+  volumePercent?: number;
   machineName: string;
   userName: string;
 }
 
-export type BackdropPreset = 'windows' | 'obsidian' | 'slate';
+export type BackdropPreset =
+  | 'carbon'
+  | 'marble'
+  | 'gunmetal'
+  | 'cutting-mat'
+  | 'mahogany'
+  | 'walnut'
+  | 'windows';
+
+export type AccentPreset = 'brass' | 'cobalt' | 'emerald' | 'crimson' | 'titanium';
+export type CardStockPreset = 'cream' | 'obsidian' | 'blueprint';
+export type DeskMatPreset = 'glass' | 'charcoal' | 'espresso' | 'slate';
+
+export interface ThemeConfig {
+  brandTitle: string;
+  accent: AccentPreset;
+  cardStock: CardStockPreset;
+  deskMat: DeskMatPreset;
+  clock24h: boolean;
+  compactDock?: boolean;
+}
+
+export interface PageTheme {
+  backdrop?: BackdropPreset;
+  accent?: AccentPreset;
+  cardStock?: CardStockPreset;
+  deskMat?: DeskMatPreset;
+  customWallpaper?: string;
+}
+
+export interface RecentCallEntry {
+  id: string;
+  name: string;
+  number: string;
+  direction: 'incoming' | 'outgoing' | 'missed' | 'call';
+  time: string;
+}
+
+export interface RecentMessageEntry {
+  id: string;
+  sender: string;
+  address: string;
+  preview: string;
+  time: string;
+}
+
+export interface RecentCommsState {
+  calls: RecentCallEntry[];
+  messages: RecentMessageEntry[];
+  hasCallPermission: boolean;
+  hasSmsPermission: boolean;
+}
+
+export interface LiveNotificationItem {
+  key: string;
+  packageName: string;
+  appName: string;
+  title: string;
+  text: string;
+  postTime: number;
+  ongoing: boolean;
+}
+
+export interface NowPlayingInfo {
+  title: string;
+  artist: string;
+  packageName: string;
+}
+
+export interface NotificationSnapshot {
+  connected: boolean;
+  items: LiveNotificationItem[];
+  badges: Record<string, number>;
+  nowPlaying: NowPlayingInfo | null;
+}
+
+export interface AutomationsConfig {
+  shakeAction: 'screenshot' | 'camera' | 'flashlight' | 'off';
+  autoPopDoorbell: boolean;
+  autoRoombaOrganizer: boolean;
+  autoGameMode: boolean;
+  foldPostureAutoDual: boolean;
+  batteryCapAlert: boolean;
+  romStudioUrl: string;
+}
 
 export interface HostMessage {
   type:
@@ -72,6 +181,19 @@ export interface HostMessage {
     | 'quickFolders'
     | 'openWindows'
     | 'telemetry'
+    | 'recentComms'
+    | 'notifications'
+    | 'clipboard'
+    | 'voiceMemo'
+    | 'otpCode'
+    | 'automationEvent'
+    | 'btEvent'
+    | 'notesSync'
+    | 'sendToChamBot'
+    | 'sendImageToChamBot'
+    | 'sendVideoToChamBot'
+    | 'motionEvent'
+    | 'androidBack'
     | 'error';
   payload: unknown;
 }

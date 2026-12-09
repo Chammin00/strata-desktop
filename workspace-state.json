@@ -1,0 +1,39 @@
+{
+  "tasks": [
+    {
+      "id": "t1",
+      "title": "Review ultrawide workspace layout & snap presets",
+      "lane": "active",
+      "priority": "high"
+    },
+    {
+      "id": "t2",
+      "title": "Organize active projects in left workbench rail",
+      "lane": "active",
+      "priority": "med"
+    },
+    {
+      "id": "t3",
+      "title": "Sync desktop profile with Galaxy Z Fold 6",
+      "lane": "next",
+      "priority": "low"
+    }
+  ],
+  "notes": {
+    "daily": "• Keep main ultrawide open for active coding & browser windows\n• Use Strata on the small screen for quick binders & toggles\n",
+    "build": "Build & deployment checklist:\n- Update-Strata-UI.ps1 updates the small screen without touching Strata.exe\n- Start-Ultrawide-Workspace.ps1 launches this 5120x1440 Edge workspace\n",
+    "ideas": ""
+  },
+  "prompts": [
+    {
+      "id": "pr1",
+      "label": "Architecture Review",
+      "body": "Review this implementation for edge cases, performance bottlenecks, and clean separation of concerns. Return concrete file-level diffs."
+    },
+    {
+      "id": "pr2",
+      "label": "UI Polish Pass",
+      "body": "Audit spacing, typography contrast, keyboard accessibility, and visual hierarchy without adding clutter."
+    }
+  ]
+}

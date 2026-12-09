@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="accessibility_service_description">Allows Cham GUI motion gestures (Double-Chop, Table Knock, and Sigil S) to take a system screenshot when you trigger them.</string>
+</resources>

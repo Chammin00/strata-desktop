@@ -1,24 +1,21 @@
-# Strata Desktop
+# Cham GUI
 
-Strata is a reversible desktop shell layer for Windows 11 built with **.NET 10 (WPF + WebView2)** and **React + TypeScript**.
+**Cham GUI** is a fully customizable, tactile desktop & mobile shell built with **.NET 10 (WPF + WebView2)** for Windows 11, **Android Kotlin + WebView** for Galaxy Z Fold 6, and a shared **React + TypeScript** workbench UI.
 
 ## Quick Start
 
-Double-click **[Start-Strata.bat](./Start-Strata.bat)** (or run `.\Start-Strata.ps1` in PowerShell).
+- **Windows 11 Desktop**: Double-click **[Start-ChamGUI.bat](./Start-ChamGUI.bat)** (or run `.\Start-ChamGUI.ps1`).
+- **Galaxy Z Fold 6 Mobile**: Install **[ChamGUI-ZFold6.apk](./ChamGUI-ZFold6.apk)** (or run `.\Build-ChamGUI-APK.ps1` with ADB connected).
 
-## Core Controls
+## Highlights
 
-- **Switch between Strata and Windows 11**:
-  - Click **Switch to Windows 11** in the top-left bar,
-  - Press **`Ctrl + Alt + Space`** from anywhere,
-  - Click the floating **Strata** pill in the top-right corner when in Windows 11, or
-  - Double-click the **Strata** icon in the Windows system tray.
-- **Sync Overlay vs. Replace Mode**:
-  - **Sync Overlay (default)**: Runs over your Windows 11 workspace while keeping the native Windows 11 taskbar visible.
-  - **Replace Mode**: Hides the native Windows 11 taskbar and desktop icons so Strata acts as your full desktop shell.
-  - **Fail-Safe Restore**: Exiting Strata (or any unexpected crash) automatically restores the native Windows 11 taskbar and desktop icons.
-- **App Launcher & Command Palette**: Press **`Ctrl + K`** or click **Apps** in the bottom dock to search installed Windows Start Menu apps, Desktop files, and Windows system actions.
+- **Pre-Wired Apps & Emulators**: Dedicated **Emulators** binder (RPCS3, Mesen, Mupen64, Redream, DGen, 3D ROM Studio, plus auto-detected Android emulators), **AI & Agents** (Antigravity, Gemini, Google AI Studio, Ollama Studio), and **Media & Life** (YT Music, Twitch, Gallery, Health, YouTube, Crunchyroll, Gmail).
+- **Bottom Row Tabs & Inline Search**: Phone, Messages, App List, inline Search Bar, Gallery, YT Music, Gemini, Twitch, Health, plus running Windows 11 apps.
+- **Add Any App to Screen**: Click **Add to Screen** (or **App List**) to add/remove any installed app, emulator, Desktop file, folder, or custom web link directly to any binder.
+- **Fancy Weather Widget**: Live Open-Meteo weather card with editable city, °F/°C toggle, high/low, humidity, wind, and 4-period forecast.
+- **Full Customizer**: Edit nameplate title, 12h/24h clock, 5 hardware accent themes, 3 card stock styles, 3 desk mat styles, 6 tabletop surfaces, binder manager (add/rename/recolor/delete), and JSON profile export/import for Desktop ↔ Z Fold 6 sync.
 
-## Rebuilding After Edits
+## Rebuilding
 
-Run `.\Build-Strata.ps1` to rebuild both the React UI and the `.NET 10` host into `%LOCALAPPDATA%\StrataDesktop\app\Strata.exe`.
+- **Desktop (`ChamGUI.exe`)**: `.\Build-ChamGUI.ps1` → `%LOCALAPPDATA%\ChamGUI\app\ChamGUI.exe`
+- **Mobile (`ChamGUI-ZFold6.apk`)**: `.\Build-ChamGUI-APK.ps1` → `.\ChamGUI-ZFold6.apk`

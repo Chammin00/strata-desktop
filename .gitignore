@@ -19,6 +19,19 @@ dist-ssr/
 *.log
 *.tmp
 
+# Android / Gradle & Build Artifacts
+mobile/.gradle/
+mobile/.kotlin/
+mobile/**/build/
+mobile/local.properties
+*.apk
+*.aab
+
+# Local Screenshots & Media Captures
+*.heic
+*.mp4
+Screenshot_*.jpg
+
 # System & Editor
 .DS_Store
 Thumbs.db

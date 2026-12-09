@@ -1,0 +1,48 @@
+[
+  {
+    "id": "lg-1",
+    "name": "LG TV 1",
+    "brand": "lg",
+    "ip": "192.168.1.207",
+    "mac": "B0-37-95-0F-B0-10",
+    "clientKey": ""
+  },
+  {
+    "id": "lg-2",
+    "name": "LG TV 2",
+    "brand": "lg",
+    "ip": "192.168.1.83",
+    "mac": "60-AB-14-7F-47-D8",
+    "clientKey": ""
+  },
+  {
+    "id": "lg-3",
+    "name": "LG TV 3",
+    "brand": "lg",
+    "ip": "192.168.1.70",
+    "mac": "A4-36-C7-76-C9-3C",
+    "clientKey": ""
+  },
+  {
+    "id": "sony-1",
+    "name": "Sony Bravia",
+    "brand": "sony",
+    "ip": "",
+    "mac": "",
+    "psk": "0000"
+  },
+  {
+    "id": "fire-1",
+    "name": "Fire TV 1",
+    "brand": "firetv",
+    "ip": "",
+    "mac": ""
+  },
+  {
+    "id": "fire-2",
+    "name": "Fire TV 2",
+    "brand": "firetv",
+    "ip": "",
+    "mac": ""
+  }
+]
