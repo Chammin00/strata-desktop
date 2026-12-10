@@ -108,7 +108,7 @@ function parseWsFrames(buf) {
   return { messages, rest: buf.slice(offset) };
 }
 
-const LG_MANIFEST = {
+const LG_MANIFEST_FALLBACK = {
   manifestVersion: 1,
   appVersion: '1.1',
   signed: {
@@ -138,6 +138,16 @@ const LG_MANIFEST = {
   ],
   signatures: [{ signatureVersion: 1, signature: 'eyJhbGdvcml0aG0iOiJSU0EtU0hBMjU2In0=' }],
 };
+
+// The TV verifies the signed block, so use the genuine LG-signed manifest shared with Cham Remote.
+const LG_MANIFEST_FILE = path.join(__dirname, 'mobile', 'app', 'src', 'main', 'assets', 'remote', 'lg-manifest.json');
+const LG_MANIFEST = (() => {
+  try {
+    return JSON.parse(fs.readFileSync(LG_MANIFEST_FILE, 'utf8'));
+  } catch {
+    return LG_MANIFEST_FALLBACK;
+  }
+})();
 
 function lgConnectAndSend(device, uri, payloadObj, useTls) {
   return new Promise((resolve, reject) => {

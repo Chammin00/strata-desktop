@@ -44,6 +44,10 @@ if ($LASTEXITCODE -ge 8) { throw "Copying Android UI assets failed ($LASTEXITCOD
 
 Copy-Item -Force (Join-Path $ScriptDir 'host\Assets\*-desk.jpg') $AndroidSurfaceAssets
 
+$AndroidRemoteAssets = Join-Path $MobileAppMain 'assets\remote'
+& robocopy (Join-Path $MobileSrcDir 'app\src\main\assets\remote') $AndroidRemoteAssets /MIR /R:1 /W:1 /NFL /NDL /NJH /NJS /NC /NS | Out-Null
+if ($LASTEXITCODE -ge 8) { throw "Copying Cham Remote assets failed ($LASTEXITCODE)" }
+
 Write-Host '[3/4] Compiling Cham GUI Android APK via Gradle...'
 Set-Location -Path $MobileBuildDir
 & .\gradlew.bat assembleDebug --no-daemon

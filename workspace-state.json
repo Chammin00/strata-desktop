@@ -35,5 +35,27 @@
       "label": "UI Polish Pass",
       "body": "Audit spacing, typography contrast, keyboard accessibility, and visual hierarchy without adding clutter."
     }
+  ],
+  "commandVault": [
+    {
+      "id": "v1",
+      "label": "SELinux Restorecon",
+      "body": "restorecon -Rv /var/www/html"
+    },
+    {
+      "id": "v2",
+      "label": "Firewall Open Port",
+      "body": "firewall-cmd --permanent --add-port=8080/tcp && firewall-cmd --reload"
+    },
+    {
+      "id": "v3",
+      "label": "Git Status Short",
+      "body": "git status --short && git log -n 5 --oneline"
+    },
+    {
+      "id": "v4",
+      "label": "Update Strata UI",
+      "body": ".\\Update-Strata-UI.ps1"
+    }
   ]
 }

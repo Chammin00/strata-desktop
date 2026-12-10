@@ -1275,6 +1275,9 @@ class MainActivity : AppCompatActivity() {
     private fun handleSystemAction(action: String, value: Int? = null, extra: String? = null) {
         val audio = getSystemService(Context.AUDIO_SERVICE) as AudioManager
         when (action) {
+            "magic-remote" -> {
+                startActivity(Intent(this, RemoteActivity::class.java))
+            }
             "google-search" -> {
                 val q = extra?.trim().orEmpty()
                 if (q.isNotEmpty()) {

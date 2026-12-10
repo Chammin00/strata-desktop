@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="color-scheme" content="dark" />
+  <title>Cham Remote</title>
+  <link rel="stylesheet" href="remote.css" />
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3v8M6.3 6.6a8 8 0 1 0 11.4 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+      <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+      <symbol id="i-back" viewBox="0 0 24 24"><path d="M9 7 4 12l5 5M4 12h11a5 5 0 0 1 0 10h-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+      <symbol id="i-up" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
+      <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
+      <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4zM17 9l4 6M21 9l-4 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></symbol>
+      <symbol id="i-prev" viewBox="0 0 24 24"><path d="M6 5v14M19 5 9 12l10 7z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></symbol>
+      <symbol id="i-next" viewBox="0 0 24 24"><path d="M18 5v14M5 5l10 7-10 7z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></symbol>
+      <symbol id="i-playpause" viewBox="0 0 24 24"><path d="M4 5l9 7-9 7zM15 5h2v14h-2zM19 5h2v14h-2z" fill="currentColor"/></symbol>
+      <symbol id="i-aim" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+      <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6 10h1M9.5 10h1M13 10h1M16.5 10h1M7 14h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+      <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+      <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+      <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+    </defs>
+  </svg>
+
+  <header class="topbar">
+    <div class="target-switch" role="radiogroup" aria-label="Control target">
+      <button type="button" role="radio" data-target="bt" aria-checked="true" aria-label="PC or other device over Bluetooth">Bluetooth</button>
+      <button type="button" role="radio" data-target="lg" aria-checked="false" aria-label="LG TV over Wi-Fi">LG TV</button>
+    </div>
+    <button type="button" class="status" id="statusBtn" aria-label="Connection">
+      <span class="led" id="led" aria-hidden="true"></span>
+      <span class="status-text" id="statusText">Not connected</span>
+    </button>
+    <button type="button" class="icon-btn" id="settingsBtn" aria-label="Settings"><svg><use href="#i-gear"/></svg></button>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="Remote mode">
+    <button type="button" role="tab" data-tab="remote" aria-selected="true">Remote</button>
+    <button type="button" role="tab" data-tab="pad" aria-selected="false">Trackpad</button>
+    <button type="button" role="tab" data-tab="keys" aria-selected="false">Keyboard</button>
+  </nav>
+
+  <main class="deck">
+    <section class="panel panel-remote" data-panel="remote" aria-label="Remote">
+      <div class="row-top">
+        <button type="button" class="key key-power" data-media="power" aria-label="Power off"><svg><use href="#i-power"/></svg></button>
+        <button type="button" class="key" data-media="back" aria-label="Back"><svg><use href="#i-back"/></svg></button>
+        <button type="button" class="key" data-media="home" aria-label="Home"><svg><use href="#i-home"/></svg></button>
+        <button type="button" class="key" data-media="menu" aria-label="Menu"><svg><use href="#i-menu"/></svg></button>
+      </div>
+
+      <div class="dpad" aria-label="Direction pad">
+        <button type="button" class="dir up" data-dpad="up" aria-label="Up"><svg><use href="#i-up"/></svg></button>
+        <button type="button" class="dir right" data-dpad="right" aria-label="Right"><svg><use href="#i-up"/></svg></button>
+        <button type="button" class="dir down" data-dpad="down" aria-label="Down"><svg><use href="#i-up"/></svg></button>
+        <button type="button" class="dir left" data-dpad="left" aria-label="Left"><svg><use href="#i-up"/></svg></button>
+        <button type="button" class="ok" data-dpad="ok">OK</button>
+      </div>
+
+      <div class="row-rockers">
+        <div class="rocker" aria-label="Volume">
+          <button type="button" data-media="volup" data-repeat aria-label="Volume up"><svg><use href="#i-plus"/></svg></button>
+          <span>Vol</span>
+          <button type="button" data-media="voldown" data-repeat aria-label="Volume down"><svg><use href="#i-minus"/></svg></button>
+        </div>
+
+        <button type="button" class="aim" id="aimBtn" aria-label="Hold and point the phone to move the pointer. Tap to click.">
+          <svg><use href="#i-aim"/></svg>
+          <span class="aim-label">Hold to point</span>
+          <span class="aim-sub">tap to click</span>
+        </button>
+
+        <div class="rocker" aria-label="Channel">
+          <button type="button" data-media="chup" data-repeat aria-label="Channel up"><svg><use href="#i-up"/></svg></button>
+          <span>Ch</span>
+          <button type="button" data-media="chdown" data-repeat aria-label="Channel down"><svg class="flip"><use href="#i-up"/></svg></button>
+        </div>
+      </div>
+
+      <div class="row-media">
+        <button type="button" class="key" data-media="mute" aria-label="Mute"><svg><use href="#i-mute"/></svg></button>
+        <button type="button" class="key" data-media="prev" aria-label="Previous"><svg><use href="#i-prev"/></svg></button>
+        <button type="button" class="key key-wide" data-media="playpause" aria-label="Play or pause"><svg><use href="#i-playpause"/></svg></button>
+        <button type="button" class="key" data-media="next" aria-label="Next"><svg><use href="#i-next"/></svg></button>
+        <button type="button" class="key" id="kbQuick" aria-label="Open keyboard"><svg><use href="#i-keyboard"/></svg></button>
+      </div>
+
+      <div class="lg-only lg-apps" aria-label="TV apps">
+        <button type="button" class="chip" data-app="youtube.leanback.v4">YouTube</button>
+        <button type="button" class="chip" data-app="netflix">Netflix</button>
+        <button type="button" class="chip" data-app="amazon">Prime Video</button>
+        <button type="button" class="chip" data-app="tv.twitch.tv.starshot.lg">Twitch</button>
+        <button type="button" class="chip" data-app="crunchyroll">Crunchyroll</button>
+        <button type="button" class="chip" data-app="spotify-beehive">Spotify</button>
+        <button type="button" class="chip" data-app="com.webos.app.livetv">Live TV</button>
+        <button type="button" class="chip" data-app="com.webos.app.hdmi1">HDMI 1</button>
+        <button type="button" class="chip" data-app="com.webos.app.hdmi2">HDMI 2</button>
+        <button type="button" class="chip" data-app="com.webos.app.hdmi3">HDMI 3</button>
+      </div>
+    </section>
+
+    <section class="panel panel-pad" data-panel="pad" aria-label="Trackpad">
+      <div class="pad" id="pad" role="application" aria-label="Trackpad. Drag to move, tap to click, two-finger tap to right-click, two-finger drag to scroll, press and hold to drag.">
+        <div class="pad-hint" id="padHint">
+          <p>Drag to move. Tap to click.</p>
+          <p>Two fingers: tap for right-click, drag to scroll.</p>
+          <p>Press and hold, then move, to drag.</p>
+        </div>
+        <div class="scroll-strip" id="scrollStrip" aria-label="Scroll strip"></div>
+      </div>
+      <div class="mouse-buttons">
+        <button type="button" class="mbtn" data-mbtn="left">Left</button>
+        <button type="button" class="mbtn mbtn-mid" data-mbtn="middle">Middle</button>
+        <button type="button" class="mbtn" data-mbtn="right">Right</button>
+      </div>
+    </section>
+
+    <section class="panel panel-keys" data-panel="keys" aria-label="Keyboard">
+      <button type="button" class="big-action" id="kbOpen">
+        <svg><use href="#i-keyboard"/></svg>
+        <span>Open keyboard</span>
+        <small>Every key you press is typed on the screen you're controlling.</small>
+      </button>
+
+      <form class="send-text" id="sendTextForm">
+        <label for="sendText">Paste or write text, then send it in one go</label>
+        <textarea id="sendText" rows="2" autocomplete="off" spellcheck="true"></textarea>
+        <div class="send-row">
+          <label class="check"><input type="checkbox" id="sendEnter" /> Press Enter after</label>
+          <button type="submit" class="key key-text">Send text</button>
+        </div>
+      </form>
+
+      <div class="shortcut-group">
+        <h2>Keys</h2>
+        <div class="grid">
+          <button type="button" class="key key-text" data-key="esc">Esc</button>
+          <button type="button" class="key key-text" data-key="tab">Tab</button>
+          <button type="button" class="key key-text" data-key="backspace" data-repeat>Backspace</button>
+          <button type="button" class="key key-text" data-key="delete" data-repeat>Delete</button>
+          <button type="button" class="key key-text" data-key="enter">Enter</button>
+          <button type="button" class="key key-text" data-key="space">Space</button>
+          <button type="button" class="key key-text" data-key="up" data-repeat aria-label="Up arrow"><svg><use href="#i-up"/></svg></button>
+          <button type="button" class="key key-text" data-key="down" data-repeat aria-label="Down arrow"><svg class="flip"><use href="#i-up"/></svg></button>
+          <button type="button" class="key key-text" data-key="left" data-repeat aria-label="Left arrow"><svg class="rot-l"><use href="#i-up"/></svg></button>
+          <button type="button" class="key key-text" data-key="right" data-repeat aria-label="Right arrow"><svg class="rot-r"><use href="#i-up"/></svg></button>
+          <button type="button" class="key key-text" data-key="pageup">Page up</button>
+          <button type="button" class="key key-text" data-key="pagedown">Page down</button>
+        </div>
+      </div>
+
+      <div class="shortcut-group bt-only">
+        <h2>Windows shortcuts</h2>
+        <div class="grid">
+          <button type="button" class="key key-text" data-key="win">Start</button>
+          <button type="button" class="key key-text" data-key="alt+tab">Switch app</button>
+          <button type="button" class="key key-text" data-key="win+tab">Task view</button>
+          <button type="button" class="key key-text" data-key="win+d">Desktop</button>
+          <button type="button" class="key key-text" data-key="ctrl+c">Copy</button>
+          <button type="button" class="key key-text" data-key="ctrl+v">Paste</button>
+          <button type="button" class="key key-text" data-key="ctrl+z">Undo</button>
+          <button type="button" class="key key-text" data-key="ctrl+a">Select all</button>
+          <button type="button" class="key key-text" data-key="f11">Full screen</button>
+          <button type="button" class="key key-text" data-key="f5">Refresh</button>
+          <button type="button" class="key key-text" data-key="win+shift+s">Snip</button>
+          <button type="button" class="key key-text" data-key="alt+f4">Close app</button>
+          <button type="button" class="key key-text" data-key="ctrl+w">Close tab</button>
+          <button type="button" class="key key-text" data-key="ctrl+shift+esc">Task Manager</button>
+          <button type="button" class="key key-text" data-key="win+g">Game Bar</button>
+          <button type="button" class="key key-text" data-key="win+l">Lock PC</button>
+        </div>
+      </div>
+
+      <div class="shortcut-group lg-only">
+        <h2>TV buttons</h2>
+        <div class="grid">
+          <button type="button" class="key key-text" data-lg="INFO">Info</button>
+          <button type="button" class="key key-text" data-lg="EXIT">Exit</button>
+          <button type="button" class="key key-text" data-lg="QMENU">Quick settings</button>
+          <button type="button" class="key key-text" data-lg="ASPECT_RATIO">Picture size</button>
+          <button type="button" class="key key-text swatch red" data-lg="RED">Red</button>
+          <button type="button" class="key key-text swatch green" data-lg="GREEN">Green</button>
+          <button type="button" class="key key-text swatch yellow" data-lg="YELLOW">Yellow</button>
+          <button type="button" class="key key-text swatch blue" data-lg="BLUE">Blue</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <dialog id="connectDialog" aria-labelledby="connectTitle">
+    <div class="sheet">
+      <div class="sheet-head">
+        <h2 id="connectTitle">Connect</h2>
+        <button type="button" class="icon-btn" data-close aria-label="Close"><svg><use href="#i-close"/></svg></button>
+      </div>
+
+      <div class="bt-only">
+        <p class="sheet-status" id="btSheetStatus"></p>
+        <div class="sheet-actions">
+          <button type="button" class="key key-text" id="btVisible">Make phone visible</button>
+          <button type="button" class="key key-text" id="btSettings">Bluetooth settings</button>
+          <button type="button" class="key key-text" id="btDisconnect">Disconnect</button>
+        </div>
+        <h3>Paired devices</h3>
+        <ul class="device-list" id="btDevices"></ul>
+        <details class="howto">
+          <summary>First time pairing with your PC</summary>
+          <ol>
+            <li>Tap <strong>Make phone visible</strong> and allow it.</li>
+            <li>On the PC, open Settings, then Bluetooth &amp; devices, then Add device, then Bluetooth.</li>
+            <li>Pick your Galaxy Z Fold6 and confirm the code on both screens.</li>
+            <li>Come back here and tap <strong>Connect</strong> next to your PC.</li>
+          </ol>
+          <p>If your PC was paired with the phone before, remove it on both sides first so Windows sees the phone as a keyboard and mouse.</p>
+        </details>
+      </div>
+
+      <div class="lg-only">
+        <p class="sheet-status" id="lgSheetStatus"></p>
+        <ul class="device-list" id="lgDevices"></ul>
+        <div class="sheet-actions">
+          <button type="button" class="key key-text" id="lgFind">Find TVs</button>
+          <button type="button" class="key key-text" id="lgDisconnect">Disconnect</button>
+        </div>
+        <form class="tv-form" id="tvForm">
+          <h3 id="tvFormTitle">Add a TV</h3>
+          <input type="hidden" id="tvId" />
+          <label>Name <input id="tvName" autocomplete="off" required /></label>
+          <label>IP address <input id="tvIp" inputmode="decimal" autocomplete="off" required pattern="^\d{1,3}(\.\d{1,3}){3}$" /></label>
+          <label>MAC address, for Power on <input id="tvMac" autocomplete="off" placeholder="B0-37-95-0F-B0-10" /></label>
+          <div class="send-row">
+            <button type="button" class="key key-text" id="tvFormCancel">Cancel</button>
+            <button type="submit" class="key key-text">Save TV</button>
+          </div>
+        </form>
+        <p class="fine">The first time you connect, the TV asks to allow this phone. Select Accept with the TV remote. On the TV, LG Connect Apps must be on (Settings, then General, then Devices or Mobile TV On).</p>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="settingsDialog" aria-labelledby="settingsTitle">
+    <div class="sheet">
+      <div class="sheet-head">
+        <h2 id="settingsTitle">Settings</h2>
+        <button type="button" class="icon-btn" data-close aria-label="Close"><svg><use href="#i-close"/></svg></button>
+      </div>
+      <label class="slider">Pointer speed when aiming the phone
+        <input type="range" id="airSpeed" min="6" max="70" step="1" />
+      </label>
+      <label class="slider">Trackpad speed
+        <input type="range" id="padSpeed" min="0.6" max="4" step="0.1" />
+      </label>
+      <label class="check"><input type="checkbox" id="volKeys" /> Phone volume buttons control the TV or PC</label>
+      <label class="check"><input type="checkbox" id="natural" /> Natural scrolling (content follows your fingers)</label>
+      <label class="check"><input type="checkbox" id="haptics" /> Vibrate on button press</label>
+    </div>
+  </dialog>
+
+  <script src="remote.js"></script>
+</body>
+</html>
