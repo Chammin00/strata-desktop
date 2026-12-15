@@ -12,14 +12,14 @@ interface SigilDef {
 }
 
 const SIGILS: SigilDef[] = [
-  { id: 'V', glyph: 'V', label: 'Videos', hint: 'Down then up' },
+  { id: 'V', glyph: 'V', label: 'YouTube PC', hint: 'Down then up' },
   { id: 'A', glyph: '^', label: 'Antigravity', hint: 'Up then down' },
-  { id: 'S', glyph: 'S', label: 'Screenshot', hint: 'S curve' },
+  { id: 'S', glyph: 'S', label: 'Screenshot→PC', hint: 'S curve' },
   { id: 'O', glyph: 'O', label: 'AI Kiosk', hint: 'Closed circle' },
   { id: 'C', glyph: 'C', label: 'AI Camera', hint: 'Open left arc' },
-  { id: 'L', glyph: 'L', label: 'Desk Lamp', hint: 'Down then right' },
+  { id: 'L', glyph: 'L', label: 'Lock PC', hint: 'Down then right' },
   { id: 'Z', glyph: 'Z', label: 'Game Mode', hint: 'Right, diag, right' },
-  { id: 'M', glyph: 'M', label: 'Radio Play', hint: 'Zig-zag wave' },
+  { id: 'M', glyph: 'M', label: 'Mute PC', hint: 'Zig-zag wave' },
   { id: 'X', glyph: 'X', label: 'Power Xbox', hint: 'Diagonal slash' },
   { id: 'BEAM', glyph: '→', label: 'Beam Mesh', hint: 'Horizontal swipe' },
 ];

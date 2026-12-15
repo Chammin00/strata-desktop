@@ -24,6 +24,10 @@ mobile/.gradle/
 mobile/.kotlin/
 mobile/**/build/
 mobile/local.properties
+ios26-os/android/.gradle/
+ios26-os/android/.kotlin/
+ios26-os/android/**/build/
+ios26-os/android/local.properties
 *.apk
 *.aab
 

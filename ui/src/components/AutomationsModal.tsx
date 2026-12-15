@@ -197,10 +197,17 @@ export function AutomationsModal({
                 className={`auto-seg-btn ${config.shakeAction === mode ? 'active' : ''}`}
                 onClick={() => onChangeConfig({ shakeAction: mode })}
               >
-                {mode === 'camera' ? 'Shake → Camera' : mode === 'flashlight' ? 'Shake → Flashlight' : 'Off'}
+                {mode === 'camera'
+                  ? 'Shake → Regular Camera'
+                  : mode === 'flashlight'
+                    ? 'Shake → Flashlight'
+                    : 'Off'}
               </button>
             ))}
           </div>
+          <p style={{ margin: '8px 0 0', fontSize: '0.74rem', opacity: 0.8, lineHeight: 1.45 }}>
+            Also active: <strong>Double-Chop</strong> → Flashlight · <strong>Air-Flick Forward</strong> → Throw link/clipboard to PC · <strong>Face-Down Flip</strong> → Silence phone, mute &amp; lock PC
+          </p>
         </section>
 
         {/* Live Automation Toggles */}
@@ -219,6 +226,33 @@ export function AutomationsModal({
                 type="checkbox"
                 checked={config.autoPopDoorbell}
                 onChange={(e) => onChangeConfig({ autoPopDoorbell: e.target.checked })}
+              />
+            </label>
+
+            <label className="auto-toggle-row">
+              <span>
+                <strong>Pocket-Pull Smart Wake / Sleep</strong>
+                <small>Pocket pauses PC media; pulling phone out wakes PC screen</small>
+              </span>
+              <input
+                type="checkbox"
+                checked={config.pocketSmart ?? true}
+                onChange={(e) => onChangeConfig({ pocketSmart: e.target.checked })}
+              />
+            </label>
+
+            <label className="auto-toggle-row">
+              <span>
+                <strong>Auto Screenshot-to-PC Drop</strong>
+                <small>Auto-beam new phone screenshots to PC ChamDrops folder</small>
+              </span>
+              <input
+                type="checkbox"
+                checked={config.autoDropScreenshots ?? true}
+                onChange={(e) => {
+                  onChangeConfig({ autoDropScreenshots: e.target.checked });
+                  if (e.target.checked && isAndroid) onAction('request-screenshot-perm');
+                }}
               />
             </label>
 

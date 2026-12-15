@@ -3,6 +3,7 @@ import {
   AppWindow,
   ArrowDownToLine,
   ArrowUpFromLine,
+  Bluetooth,
   CloudUpload,
   Cpu,
   Gamepad2,
@@ -36,6 +37,7 @@ interface PcBridgeModalProps {
   onChangePcUrl: (url: string) => void;
   onReceiveNotes: (notes: string) => void;
   onReceiveClip: (clip: string) => void;
+  onOpenBtMouse?: () => void;
   onToast: (msg: string) => void;
   onClose: () => void;
 }
@@ -47,6 +49,7 @@ export function PcBridgeModal({
   onChangePcUrl,
   onReceiveNotes,
   onReceiveClip,
+  onOpenBtMouse,
   onToast,
   onClose,
 }: PcBridgeModalProps) {
@@ -221,6 +224,29 @@ export function PcBridgeModal({
       </div>
 
       <div className="auto-scroll">
+        {onOpenBtMouse && (
+          <section className="auto-card">
+            <span className="auto-card-title">
+              <Bluetooth size={12} strokeWidth={2.2} />
+              <span>BLUETOOTH MOUSE &amp; KEYBOARD (NO PC APP NEEDED)</span>
+            </span>
+            <p style={{ margin: '0 0 8px', fontSize: '0.78rem', opacity: 0.85, lineHeight: 1.4 }}>
+              Pair this phone directly to any Windows, Mac, or Linux PC over Bluetooth to use it as a real trackpad, air mouse, and keyboard.
+            </p>
+            <button
+              type="button"
+              className="metal-btn primary"
+              onClick={() => {
+                onOpenBtMouse();
+                onClose();
+              }}
+            >
+              <MousePointer2 size={13} strokeWidth={2.2} />
+              <span>Open Bluetooth Mouse &amp; Keyboard</span>
+            </button>
+          </section>
+        )}
+
         <section className="auto-card">
           <span className="auto-card-title">
             <Wifi size={12} strokeWidth={2.2} />

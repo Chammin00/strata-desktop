@@ -16,17 +16,35 @@
     { id: 'lg-3', name: 'LG TV 3', ip: '192.168.1.70', mac: 'A4-36-C7-76-C9-3C' },
   ];
 
+  const DEFAULT_MACROS = [
+    { label: 'Discord Mute', combo: 'ctrl+shift+m', color: 'red' },
+    { label: 'Game Bar Rec', combo: 'win+alt+r', color: 'red' },
+    { label: 'OBS Record', combo: 'f9', color: 'red' },
+    { label: 'Screenshot', combo: 'win+shift+s', color: 'brass' },
+    { label: 'Mute PC', combo: 'media:mute', color: 'brass' },
+    { label: 'Lock PC', combo: 'win+l', color: 'brass' },
+    { label: 'Task Mgr', combo: 'ctrl+shift+esc', color: 'blue' },
+    { label: 'Switch App', combo: 'alt+tab', color: 'blue' },
+    { label: 'Desktop', combo: 'win+d', color: 'blue' },
+    { label: 'Close Tab', combo: 'ctrl+w', color: 'green' },
+    { label: 'Full Screen', combo: 'f11', color: 'green' },
+    { label: 'Play / Pause', combo: 'media:playpause', color: 'green' },
+  ];
+
   const prefs = Object.assign({
     target: 'bt',
     tab: 'remote',
     lastBt: '',
     lastLg: '',
     tvs: DEFAULT_TVS,
+    macros: DEFAULT_MACROS,
     airSpeed: 26,
     padSpeed: 1.6,
     volKeys: true,
     natural: true,
     haptics: true,
+    walkAway: false,
+    pcBridgeUrl: 'http://192.168.1.100:8787',
   }, safeParse(localStorage.getItem(STORE_KEY)));
 
   function safeParse(raw) {
@@ -60,8 +78,19 @@
   }
 
   const wide = window.matchMedia('(min-width: 640px)');
+  let wheelOn = false;
+  function setWheelMode(on) {
+    wheelOn = Boolean(on);
+    const btn = $('#wheelToggle');
+    if (btn) {
+      btn.classList.toggle('on', wheelOn);
+      btn.textContent = wheelOn ? 'Tilt Steering: ON' : 'Tilt Steering: OFF';
+    }
+    A.wheelMode(wheelOn);
+  }
   function setTab(tab) {
     if (wide.matches && tab === 'pad') tab = 'remote';
+    if (tab !== 'wheel' && wheelOn) setWheelMode(false);
     prefs.tab = tab;
     save();
     $('.deck').dataset.tab = tab;
@@ -92,6 +121,23 @@
       toast(payload.text);
     } else if (type === 'lgFound') {
       onLgFound(payload);
+    } else if (type === 'navigate') {
+      if (payload.target) setTarget(payload.target);
+      if (payload.tab) setTab(payload.tab);
+    } else if (type === 'wheel') {
+      const dial = $('#wheelDial');
+      const readout = $('#wheelAngle');
+      if (dial) dial.style.transform = `rotate(${payload.angle || 0}deg)`;
+      if (readout) {
+        const dirText = payload.dir < 0 ? 'LEFT (A)' : payload.dir > 0 ? 'RIGHT (D)' : 'CENTER';
+        readout.textContent = `${payload.angle || 0}° · ${dirText}`;
+      }
+    } else if (type === 'clipboard') {
+      const el = $('#clipPreview');
+      if (el) {
+        const txt = (payload && payload.text) ? String(payload.text).replace(/\s+/g, ' ').trim() : '';
+        el.textContent = txt ? `Clipboard: ${txt}` : 'Clipboard empty — copy text on phone or pull from PC';
+      }
     }
   };
 
@@ -457,10 +503,30 @@
     el.addEventListener('pointercancel', up);
   });
 
-  // Keyboard
+  // Keyboard + Voice-to-PC + Wheel paddles
   const openKb = () => { buzz(); A.showKeyboard(); toast('Typing goes to the connected screen'); };
   $('#kbOpen').onclick = openKb;
   $('#kbQuick').onclick = openKb;
+  const voiceBtn = $('#voiceTypeBtn');
+  if (voiceBtn) voiceBtn.onclick = () => { buzz(); A.startVoiceType(); };
+  const wheelBtn = $('#wheelToggle');
+  if (wheelBtn) wheelBtn.onclick = () => { buzz(); setWheelMode(!wheelOn); };
+  $$('[data-hold]').forEach(el => {
+    el.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      el.setPointerCapture(e.pointerId);
+      el.classList.add('pressed');
+      A.holdKey(el.dataset.hold, true);
+      buzz();
+    });
+    const up = () => {
+      if (!el.classList.contains('pressed')) return;
+      el.classList.remove('pressed');
+      A.holdKey(el.dataset.hold, false);
+    };
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
+  });
   $('#sendTextForm').addEventListener('submit', e => {
     e.preventDefault();
     const box = $('#sendText');
@@ -473,13 +539,126 @@
     toast('Text sent');
   });
 
+  // Clipboard Bar, Macro Deck, Presenter Laser, Walk-Away Lock
+  const clipPreview = $('#clipPreview');
+  if (clipPreview) clipPreview.onclick = () => { buzz(); A.refreshClipboard(); toast('Refreshed phone clipboard'); };
+  const clipTypeBtn = $('#clipTypeBtn');
+  if (clipTypeBtn) clipTypeBtn.onclick = () => { buzz(); A.typeClipboard(); };
+  const clipPullBtn = $('#clipPullBtn');
+  if (clipPullBtn) clipPullBtn.onclick = () => { buzz(); A.pullPcClipboard(); };
+
+  let macroEditMode = false;
+  function renderMacroGrid() {
+    const grid = $('#macroGrid');
+    if (!grid) return;
+    grid.replaceChildren();
+    (prefs.macros || DEFAULT_MACROS).forEach((m, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `macro-tile ${m.color || 'brass'}${macroEditMode ? ' editing' : ''}`;
+      btn.innerHTML = '<strong></strong><small></small>';
+      btn.querySelector('strong').textContent = m.label;
+      btn.querySelector('small').textContent = m.combo.replace(/^media:/, '');
+      btn.onclick = () => {
+        buzz();
+        if (macroEditMode) {
+          $('#macroIdx').value = String(idx);
+          $('#macroLabel').value = m.label;
+          $('#macroCombo').value = m.combo;
+          $('#macroColor').value = m.color || 'brass';
+          $('#macroForm').classList.add('open');
+          return;
+        }
+        if (m.combo.startsWith('media:')) A.media(m.combo.slice(6));
+        else A.key(m.combo);
+        toast(`Macro: ${m.label}`);
+      };
+      grid.append(btn);
+    });
+  }
+  const deckEditBtn = $('#deckEditBtn');
+  if (deckEditBtn) {
+    deckEditBtn.onclick = () => {
+      macroEditMode = !macroEditMode;
+      deckEditBtn.classList.toggle('active', macroEditMode);
+      deckEditBtn.textContent = macroEditMode ? 'Done Editing' : 'Edit Tiles';
+      if (!macroEditMode) $('#macroForm').classList.remove('open');
+      renderMacroGrid();
+    };
+  }
+  const macroCancel = $('#macroCancel');
+  if (macroCancel) macroCancel.onclick = () => $('#macroForm').classList.remove('open');
+  const macroForm = $('#macroForm');
+  if (macroForm) {
+    macroForm.addEventListener('submit', e => {
+      e.preventDefault();
+      const idx = Number($('#macroIdx').value);
+      if (Number.isInteger(idx) && prefs.macros[idx]) {
+        prefs.macros[idx] = {
+          label: $('#macroLabel').value.trim() || 'Macro',
+          combo: $('#macroCombo').value.trim().toLowerCase() || 'space',
+          color: $('#macroColor').value || 'brass',
+        };
+        save();
+        renderMacroGrid();
+        macroForm.classList.remove('open');
+        toast(`Saved "${prefs.macros[idx].label}"`);
+      }
+    });
+  }
+
+  const laserBtn = $('#laserBtn');
+  if (laserBtn) {
+    let laserStart = 0;
+    laserBtn.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      laserBtn.setPointerCapture(e.pointerId);
+      laserStart = performance.now();
+      laserBtn.classList.add('on');
+      A.airMouse(true);
+      buzz();
+    });
+    const laserEnd = () => {
+      if (!laserBtn.classList.contains('on')) return;
+      laserBtn.classList.remove('on');
+      A.airMouse(false);
+      if (performance.now() - laserStart < 220) { A.click('left'); buzz(); }
+    };
+    laserBtn.addEventListener('pointerup', laserEnd);
+    laserBtn.addEventListener('pointercancel', laserEnd);
+  }
+
+  const walkAwayEl = $('#walkAway');
+  if (walkAwayEl) {
+    walkAwayEl.checked = Boolean(prefs.walkAway);
+    walkAwayEl.onchange = e => {
+      prefs.walkAway = e.target.checked;
+      A.setWalkAwayLock(prefs.walkAway);
+      save();
+    };
+  }
+  const pcBridgeInput = $('#pcBridgeInput');
+  if (pcBridgeInput) {
+    pcBridgeInput.value = prefs.pcBridgeUrl || 'http://192.168.1.100:8787';
+    pcBridgeInput.onchange = e => {
+      prefs.pcBridgeUrl = e.target.value.trim();
+      A.setPcBridgeUrl(prefs.pcBridgeUrl);
+      save();
+      toast('Saved PC Bridge URL');
+    };
+  }
+
   // Boot
   document.body.dataset.target = prefs.target;
   $$('.target-switch button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.target === prefs.target)));
   setTab(prefs.tab);
+  renderMacroGrid();
   A.setTarget(prefs.target);
   A.setAirSensitivity(prefs.airSpeed);
   A.setVolumeKeys(prefs.volKeys);
+  A.setWalkAwayLock(Boolean(prefs.walkAway));
+  A.setPcBridgeUrl(prefs.pcBridgeUrl || '');
   render();
   A.ready();
+  A.refreshClipboard();
 })();

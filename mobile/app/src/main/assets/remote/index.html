@@ -23,6 +23,8 @@
       <symbol id="i-playpause" viewBox="0 0 24 24"><path d="M4 5l9 7-9 7zM15 5h2v14h-2zM19 5h2v14h-2z" fill="currentColor"/></symbol>
       <symbol id="i-aim" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
       <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6 10h1M9.5 10h1M13 10h1M16.5 10h1M7 14h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+      <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+      <symbol id="i-wheel" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/><path d="M3.5 10.5h17M12 14.2V21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
       <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
       <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
       <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
@@ -43,9 +45,17 @@
 
   <nav class="tabs" role="tablist" aria-label="Remote mode">
     <button type="button" role="tab" data-tab="remote" aria-selected="true">Remote</button>
-    <button type="button" role="tab" data-tab="pad" aria-selected="false">Trackpad</button>
-    <button type="button" role="tab" data-tab="keys" aria-selected="false">Keyboard</button>
+    <button type="button" role="tab" data-tab="pad" aria-selected="false">Pad</button>
+    <button type="button" role="tab" data-tab="keys" aria-selected="false">Keys</button>
+    <button type="button" role="tab" data-tab="deck" aria-selected="false" class="bt-only">Deck</button>
+    <button type="button" role="tab" data-tab="wheel" aria-selected="false" class="bt-only">Wheel</button>
   </nav>
+
+  <div class="clip-bar" id="clipBar" aria-label="Two-way clipboard sync">
+    <span class="clip-preview" id="clipPreview">Clipboard empty — copy text on phone or pull from PC</span>
+    <button type="button" class="clip-btn" id="clipTypeBtn" title="Type phone clipboard over Bluetooth">Type</button>
+    <button type="button" class="clip-btn" id="clipPullBtn" title="Copy Windows PC clipboard to phone">Pull PC</button>
+  </div>
 
   <main class="deck">
     <section class="panel panel-remote" data-panel="remote" aria-label="Remote">
@@ -129,6 +139,12 @@
         <small>Every key you press is typed on the screen you're controlling.</small>
       </button>
 
+      <button type="button" class="big-action" id="voiceTypeBtn">
+        <svg><use href="#i-mic"/></svg>
+        <span>Voice-to-PC Typing</span>
+        <small>Tap and speak — transcribes straight into your PC or TV.</small>
+      </button>
+
       <form class="send-text" id="sendTextForm">
         <label for="sendText">Paste or write text, then send it in one go</label>
         <textarea id="sendText" rows="2" autocomplete="off" spellcheck="true"></textarea>
@@ -189,6 +205,76 @@
           <button type="button" class="key key-text swatch green" data-lg="GREEN">Green</button>
           <button type="button" class="key key-text swatch yellow" data-lg="YELLOW">Yellow</button>
           <button type="button" class="key key-text swatch blue" data-lg="BLUE">Blue</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel panel-wheel bt-only" data-panel="wheel" aria-label="Steering Wheel & Gamepad">
+      <div class="wheel-top">
+        <button type="button" class="key key-text wheel-toggle" id="wheelToggle">Tilt Steering: OFF</button>
+        <button type="button" class="key key-text" data-hold="esc">Pause</button>
+      </div>
+      <div class="wheel-gauge">
+        <div class="wheel-ring" id="wheelDial">
+          <svg><use href="#i-wheel"/></svg>
+        </div>
+        <span class="wheel-readout" id="wheelAngle">0° · CENTER</span>
+      </div>
+      <div class="wheel-paddles">
+        <button type="button" class="key key-text" data-hold="q">Shift - (Q)</button>
+        <button type="button" class="key key-text" data-hold="space">Nitro (Space)</button>
+        <button type="button" class="key key-text" data-hold="e">Shift + (E)</button>
+      </div>
+      <div class="wheel-pedals">
+        <button type="button" class="pedal brake" data-hold="s">BRAKE<small>Hold S</small></button>
+        <button type="button" class="pedal handbrake" data-hold="shift">DRIFT<small>Shift</small></button>
+        <button type="button" class="pedal gas" data-hold="w">GAS<small>Hold W</small></button>
+      </div>
+    </section>
+
+    <section class="panel panel-deck bt-only" data-panel="deck" aria-label="PC Macro Deck & Presenter Clicker">
+      <div class="deck-head">
+        <h2>Macro Deck</h2>
+        <button type="button" class="clip-btn" id="deckEditBtn">Edit Tiles</button>
+      </div>
+      <div class="macro-grid" id="macroGrid"></div>
+
+      <form class="tv-form" id="macroForm">
+        <h3>Edit Macro Tile</h3>
+        <input type="hidden" id="macroIdx" />
+        <label>Label <input id="macroLabel" autocomplete="off" required /></label>
+        <label>Key combo (e.g. ctrl+shift+m, win+alt+r, f9, media:mute) <input id="macroCombo" autocomplete="off" required /></label>
+        <label>Color
+          <select id="macroColor">
+            <option value="brass">Brass</option>
+            <option value="green">Green</option>
+            <option value="red">Red</option>
+            <option value="blue">Blue</option>
+          </select>
+        </label>
+        <div class="send-row">
+          <button type="button" class="key key-text" id="macroCancel">Cancel</button>
+          <button type="submit" class="key key-text">Save Tile</button>
+        </div>
+      </form>
+
+      <div class="presenter-box">
+        <div class="deck-head">
+          <h2>Presentation Clicker &amp; Laser</h2>
+          <div class="presenter-mini">
+            <button type="button" class="clip-btn" data-key="f5">Start</button>
+            <button type="button" class="clip-btn" data-key="b">Black</button>
+            <button type="button" class="clip-btn" data-key="ctrl+l">Laser</button>
+            <button type="button" class="clip-btn" data-key="esc">Exit</button>
+          </div>
+        </div>
+        <div class="presenter-main">
+          <button type="button" class="key presenter-btn" data-key="left">◀ Prev</button>
+          <button type="button" class="aim presenter-laser" id="laserBtn" aria-label="Hold to point air laser, tap to click">
+            <svg><use href="#i-aim"/></svg>
+            <span class="aim-label">Laser</span>
+          </button>
+          <button type="button" class="key presenter-btn next" data-key="right">Next ▶</button>
         </div>
       </div>
     </section>
@@ -262,6 +348,10 @@
       <label class="check"><input type="checkbox" id="volKeys" /> Phone volume buttons control the TV or PC</label>
       <label class="check"><input type="checkbox" id="natural" /> Natural scrolling (content follows your fingers)</label>
       <label class="check"><input type="checkbox" id="haptics" /> Vibrate on button press</label>
+      <label class="check"><input type="checkbox" id="walkAway" /> Walk-Away Lock (auto-lock PC when Bluetooth disconnects)</label>
+      <label class="slider">PC Bridge URL (for Walk-Away Lock &amp; Pull PC Clipboard)
+        <input type="text" id="pcBridgeInput" placeholder="http://192.168.1.100:8787" autocomplete="off" />
+      </label>
     </div>
   </dialog>
 

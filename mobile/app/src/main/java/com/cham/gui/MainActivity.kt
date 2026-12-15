@@ -12,6 +12,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.database.ContentObserver
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -110,6 +111,8 @@ class MainActivity : AppCompatActivity() {
     private var batteryAlertSent: Boolean = false
     private var lastShakeMs: Long = 0L
     private var shakeHits: Int = 0
+    private var lastChopMs: Long = 0L
+    private var chopHits: Int = 0
     private var lastKnockMs: Long = 0L
     private var knockHits: Int = 0
     private var lastThrowMs: Long = 0L
@@ -119,6 +122,15 @@ class MainActivity : AppCompatActivity() {
     private var lastTwistMs: Long = 0L
     private var twistHits: Int = 0
     private var lastSpinMs: Long = 0L
+    private var pocketSmartEnabled: Boolean = true
+    private var autoDropScreenshots: Boolean = true
+    private var pcBridgeUrl: String = ""
+    private var lastLux: Float = 50f
+    private var isProxNear: Boolean = false
+    private var pocketSinceMs: Long = 0L
+    private var inPocket: Boolean = false
+    private var lastUploadedScreenshotId: Long = -1L
+    private var screenshotObserverRegistered: Boolean = false
     private var sensorManager: SensorManager? = null
     private var btReceiverRegistered = false
     private var pendingChamBotText: String? = null
@@ -202,17 +214,46 @@ class MainActivity : AppCompatActivity() {
                 }
             }
 
-            // #A Air-Throw Beam (upright forward flick toward desk)
+            // #A Air-Flick Forward (upright forward flick -> throw link/clipboard to PC)
             if (y > 0.55f && z < -1.95f && now - lastThrowMs > 1800L) {
                 lastThrowMs = now
                 mainHandler.post {
-                    if (webReady) sendToUi("motionEvent", JSONObject().put("kind", "air-throw"))
+                    if (webReady) {
+                        val clip = try {
+                            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            cm.primaryClip?.getItemAt(0)?.coerceToText(this@MainActivity)?.toString()?.trim().orEmpty()
+                        } catch (_: Exception) {
+                            ""
+                        }
+                        sendToUi("motionEvent", JSONObject().put("kind", "air-throw").put("clip", clip.take(500)))
+                    }
                 }
                 return
             }
 
-            // #1 Double-Chop / Shake Action (Screenshot / Camera / Flashlight)
-            if (shakeAction != "off" && gForce > 2.45f) {
+            // #1A Double-Chop (Karate Chop -> Instant Flashlight Toggle)
+            if (kotlin.math.abs(z) > 2.25f && kotlin.math.abs(x) < 1.85f) {
+                if (now - lastChopMs in 110L..580L) {
+                    chopHits++
+                } else if (now - lastChopMs > 580L) {
+                    chopHits = 1
+                }
+                lastChopMs = now
+                if (chopHits >= 2) {
+                    chopHits = 0
+                    lastChopMs = now + 1000L
+                    mainHandler.post {
+                        toggleTorch()
+                        if (webReady) {
+                            sendToUi("motionEvent", JSONObject().put("kind", "double-chop").put("on", torchEnabled))
+                        }
+                    }
+                    return
+                }
+            }
+
+            // #1B Lateral Shake Action (Regular Camera by default)
+            if (shakeAction != "off" && (kotlin.math.abs(x) > 2.25f || (gForce > 2.45f && kotlin.math.abs(z) <= 2.25f))) {
                 if (now - lastShakeMs < 650L) {
                     shakeHits++
                 } else {
@@ -224,6 +265,7 @@ class MainActivity : AppCompatActivity() {
                     lastShakeMs = now + 950L
                     mainHandler.post {
                         when (shakeAction) {
+                            "burst10" -> handleSystemAction("camera-burst-10")
                             "screenshot" -> handleSystemAction("take-screenshot")
                             "camera" -> handleSystemAction("camera-photo")
                             "flashlight" -> toggleTorch()
@@ -269,6 +311,107 @@ class MainActivity : AppCompatActivity() {
             }
         }
         override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+    }
+
+    // #5 Pocket-Pull Smart Wake / Sleep (Proximity + Ambient Light)
+    private val pocketListener = object : SensorEventListener {
+        override fun onSensorChanged(event: SensorEvent?) {
+            if (event == null || !pocketSmartEnabled) return
+            when (event.sensor.type) {
+                Sensor.TYPE_LIGHT -> lastLux = event.values[0]
+                Sensor.TYPE_PROXIMITY -> isProxNear = event.values[0] < event.sensor.maximumRange
+            }
+            val now = System.currentTimeMillis()
+            if (isProxNear && lastLux < 10f) {
+                if (pocketSinceMs == 0L) pocketSinceMs = now
+                if (!inPocket && now - pocketSinceMs > 1200L) {
+                    inPocket = true
+                    mainHandler.post {
+                        if (webReady) sendToUi("motionEvent", JSONObject().put("kind", "pocket-sleep"))
+                    }
+                }
+            } else {
+                pocketSinceMs = 0L
+                if (inPocket && !isProxNear && lastLux > 15f) {
+                    inPocket = false
+                    mainHandler.post {
+                        if (webReady) sendToUi("motionEvent", JSONObject().put("kind", "pocket-wake"))
+                    }
+                }
+            }
+        }
+        override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+    }
+
+    // #6 Quick Screenshot-to-PC Drop (watches MediaStore for newly saved screenshots)
+    private val screenshotObserver = object : ContentObserver(mainHandler) {
+        override fun onChange(selfChange: Boolean) {
+            if (!autoDropScreenshots || pcBridgeUrl.isBlank()) return
+            lifecycleScope.launch(Dispatchers.IO) {
+                tryUploadLatestScreenshot()
+            }
+        }
+    }
+
+    private fun tryUploadLatestScreenshot() {
+        val base = pcBridgeUrl.trim().trimEnd('/')
+        if (base.isEmpty()) return
+        val hasPerm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_IMAGES) == PackageManager.PERMISSION_GRANTED
+        } else {
+            ContextCompat.checkSelfPermission(this, Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
+        }
+        if (!hasPerm) return
+
+        val cols = mutableListOf(
+            MediaStore.Images.Media._ID,
+            MediaStore.Images.Media.DISPLAY_NAME,
+            MediaStore.Images.Media.DATE_ADDED
+        )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            cols.add(MediaStore.Images.Media.RELATIVE_PATH)
+        }
+        try {
+            contentResolver.query(
+                MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                cols.toTypedArray(),
+                null,
+                null,
+                "${MediaStore.Images.Media.DATE_ADDED} DESC"
+            )?.use { c ->
+                if (!c.moveToFirst()) return
+                val id = c.getLong(0)
+                if (id == lastUploadedScreenshotId) return
+                val name = c.getString(1).orEmpty()
+                val addedSec = c.getLong(2)
+                val relPath = if (cols.size > 3) c.getString(3).orEmpty() else ""
+                val ageSec = (System.currentTimeMillis() / 1000L) - addedSec
+                if (ageSec > 15L) return
+                if (!name.contains("screenshot", ignoreCase = true) && !relPath.contains("screenshot", ignoreCase = true)) return
+
+                lastUploadedScreenshotId = id
+                val uri = Uri.withAppendedPath(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id.toString())
+                val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return
+                if (bytes.isEmpty()) return
+
+                val conn = (java.net.URL("$base/api/upload").openConnection() as java.net.HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    doOutput = true
+                    connectTimeout = 3000
+                    readTimeout = 5000
+                    setRequestProperty("X-Filename", name.ifBlank { "screenshot-${System.currentTimeMillis()}.png" })
+                    setRequestProperty("Content-Type", "application/octet-stream")
+                }
+                conn.outputStream.use { it.write(bytes) }
+                val code = conn.responseCode
+                conn.disconnect()
+                if (code in 200..299 && webReady) {
+                    sendToUi("motionEvent", JSONObject().put("kind", "screenshot-dropped").put("fileName", name))
+                }
+            }
+        } catch (_: Exception) {
+            // PC offline or file still pending
+        }
     }
 
     private val voiceMemoLauncher = registerForActivityResult(
@@ -565,6 +708,20 @@ class MainActivity : AppCompatActivity() {
             if (gyro != null) {
                 sm.registerListener(gyroListener, gyro, SensorManager.SENSOR_DELAY_UI)
             }
+            sm.getDefaultSensor(Sensor.TYPE_PROXIMITY)?.let {
+                sm.registerListener(pocketListener, it, SensorManager.SENSOR_DELAY_NORMAL)
+            }
+            sm.getDefaultSensor(Sensor.TYPE_LIGHT)?.let {
+                sm.registerListener(pocketListener, it, SensorManager.SENSOR_DELAY_NORMAL)
+            }
+            if (!screenshotObserverRegistered) {
+                contentResolver.registerContentObserver(
+                    MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                    true,
+                    screenshotObserver
+                )
+                screenshotObserverRegistered = true
+            }
             if (!btReceiverRegistered) {
                 val filter = IntentFilter(BluetoothDevice.ACTION_ACL_CONNECTED)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -598,6 +755,11 @@ class MainActivity : AppCompatActivity() {
         try {
             sensorManager?.unregisterListener(shakeListener)
             sensorManager?.unregisterListener(gyroListener)
+            sensorManager?.unregisterListener(pocketListener)
+            if (screenshotObserverRegistered) {
+                contentResolver.unregisterContentObserver(screenshotObserver)
+                screenshotObserverRegistered = false
+            }
             if (btReceiverRegistered) {
                 unregisterReceiver(btReceiver)
                 btReceiverRegistered = false
@@ -1278,6 +1440,34 @@ class MainActivity : AppCompatActivity() {
             "magic-remote" -> {
                 startActivity(Intent(this, RemoteActivity::class.java))
             }
+            "bt-mouse" -> {
+                startActivity(
+                    Intent(this, RemoteActivity::class.java)
+                        .putExtra("target", "bt")
+                        .putExtra("tab", "pad")
+                )
+            }
+            "bt-wheel" -> {
+                startActivity(
+                    Intent(this, RemoteActivity::class.java)
+                        .putExtra("target", "bt")
+                        .putExtra("tab", "wheel")
+                )
+            }
+            "request-screenshot-perm" -> {
+                val perm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    Manifest.permission.READ_MEDIA_IMAGES
+                } else {
+                    Manifest.permission.READ_EXTERNAL_STORAGE
+                }
+                commsPermissionLauncher.launch(arrayOf(perm))
+            }
+            "camera-burst-10" -> {
+                startActivity(
+                    Intent(this, BurstCameraActivity::class.java)
+                        .putExtra("burst_count", (value ?: 10).coerceIn(1, 30))
+                )
+            }
             "google-search" -> {
                 val q = extra?.trim().orEmpty()
                 if (q.isNotEmpty()) {
@@ -1487,7 +1677,14 @@ class MainActivity : AppCompatActivity() {
                 listOf("com.soundcloud.android"),
                 Intent(Intent.ACTION_VIEW, Uri.parse("https://soundcloud.com"))
             )
-            "my-youtube" -> launchTarget("https://www.youtube.com/@chaseham00")
+            "my-youtube" -> launchFirstAvailable(
+                listOf("com.google.android.youtube"),
+                Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/@chaseham00"))
+            )
+            "media-twitch" -> launchFirstAvailable(
+                listOf("tv.twitch.android.app"),
+                Intent(Intent.ACTION_VIEW, Uri.parse("https://www.twitch.tv"))
+            )
             "yt-studio" -> launchTarget("https://studio.youtube.com")
             "my-github" -> launchTarget("https://github.com/Chammin00")
             "rom-studio" -> {
@@ -2190,6 +2387,10 @@ class MainActivity : AppCompatActivity() {
                             shakeAction = obj.optString("shakeAction", "camera")
                             autoPopDoorbell = obj.optBoolean("autoPopDoorbell", true)
                             batteryCapAlert = obj.optBoolean("batteryCapAlert", true)
+                            pocketSmartEnabled = obj.optBoolean("pocketSmartEnabled", true)
+                            autoDropScreenshots = obj.optBoolean("autoDropScreenshots", true)
+                            val url = obj.optString("pcBridgeUrl", "").trim()
+                            if (url.isNotEmpty()) pcBridgeUrl = url
                         }
                         "refreshAll" -> pushFullSnapshot()
                         "exitApp" -> finish()

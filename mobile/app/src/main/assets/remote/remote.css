@@ -556,6 +556,106 @@ dialog::backdrop { background: rgba(8, 9, 11, 0.7); }
 .slider { display: flex; flex-direction: column; gap: 6px; }
 .slider input { accent-color: var(--brass); min-height: 32px; }
 
+/* Steering Wheel & Gamepad mode */
+.panel-wheel { gap: 14px; }
+.wheel-top { display: flex; justify-content: space-between; gap: 10px; }
+.wheel-toggle { flex: 1; border-color: var(--brass-dim); }
+.wheel-toggle.on { background: radial-gradient(circle at 50% 50%, rgba(201, 164, 92, 0.28), #24262b); color: var(--brass); border-color: var(--brass); }
+.wheel-gauge { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px 0; background: var(--console); border: 1px solid var(--bezel); border-radius: 18px; }
+.wheel-ring { width: 96px; height: 96px; display: grid; place-items: center; color: var(--brass); transition: transform 45ms linear; }
+.wheel-ring svg { width: 84px; height: 84px; }
+.wheel-readout { font-family: var(--mono); font-size: 0.85rem; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.wheel-paddles { display: grid; grid-template-columns: 1fr 1.1fr 1fr; gap: 8px; }
+.wheel-pedals { flex: 1; display: grid; grid-template-columns: 1fr 0.7fr 1.2fr; gap: 10px; min-height: 150px; }
+.pedal { border-radius: 18px; border: 1px solid #3a3e46; background: linear-gradient(var(--cap-top), var(--cap-bottom)); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-weight: 700; font-size: 1.05rem; letter-spacing: 0.04em; touch-action: none; }
+.pedal small { font-weight: 400; font-size: 0.78rem; color: var(--text-2); letter-spacing: 0; }
+.pedal.gas { border-color: rgba(56, 209, 133, 0.55); color: var(--led-green); }
+.pedal.brake { border-color: rgba(224, 90, 90, 0.55); color: var(--led-red); }
+.pedal.handbrake { border-color: rgba(229, 169, 60, 0.5); color: var(--led-amber); }
+.pedal.pressed { transform: translateY(2px); box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.6); filter: brightness(1.15); }
+
+/* Two-way clipboard sync bar */
+.clip-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 12px 0;
+  padding: 6px 8px;
+  background: var(--mat);
+  border: 1px solid var(--stitch);
+  border-radius: 12px;
+}
+.clip-preview {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.78rem;
+  color: var(--text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.clip-btn {
+  border: 1px solid var(--bezel);
+  background: linear-gradient(var(--cap-top), var(--cap-bottom));
+  color: var(--text);
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 0.76rem;
+  min-height: 32px;
+  flex-shrink: 0;
+}
+.clip-btn.active { border-color: var(--brass); color: var(--brass); }
+
+/* Macro Deck & Presenter Clicker */
+.panel-deck { overflow-y: auto; gap: 12px; }
+.deck-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.deck-head h2 { margin: 0; font-size: 0.92rem; color: var(--text-2); font-weight: 600; }
+.macro-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.macro-tile {
+  min-height: 62px;
+  border-radius: 14px;
+  border: 1px solid #3a3e46;
+  border-bottom: 3px solid var(--brass);
+  background: linear-gradient(var(--cap-top), var(--cap-bottom));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 6px 4px;
+  text-align: center;
+}
+.macro-tile strong { font-size: 0.82rem; font-weight: 600; color: var(--text); line-height: 1.15; }
+.macro-tile small { font-size: 0.68rem; font-family: var(--mono); color: var(--text-2); }
+.macro-tile.green { border-bottom-color: var(--led-green); }
+.macro-tile.red { border-bottom-color: var(--led-red); }
+.macro-tile.blue { border-bottom-color: #4f86f7; }
+.macro-tile.editing { outline: 1px dashed var(--brass); }
+.tv-form select, #pcBridgeInput {
+  width: 100%;
+  background: var(--mat);
+  color: var(--text);
+  border: 1px solid var(--stitch);
+  border-radius: 12px;
+  padding: 10px 12px;
+  font: inherit;
+}
+.presenter-box {
+  background: var(--console);
+  border: 1px solid var(--bezel);
+  border-radius: 18px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.presenter-mini { display: flex; gap: 6px; flex-wrap: wrap; }
+.presenter-main { display: grid; grid-template-columns: 1fr 0.9fr 1.2fr; gap: 8px; min-height: 110px; }
+.presenter-btn { font-size: 0.95rem; font-weight: 600; }
+.presenter-btn.next { border-color: var(--brass-dim); color: var(--brass); }
+.presenter-laser { min-height: 0; padding: 10px 6px; }
+.presenter-laser svg { width: 28px; height: 28px; }
+
 /* Unfolded Fold6 inner screen: remote and trackpad side by side, keyboard tab still available */
 @media (min-width: 640px) {
   .tabs button[data-tab="pad"] { display: none; }

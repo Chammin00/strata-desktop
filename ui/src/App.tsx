@@ -90,6 +90,7 @@ import { PcBridgeModal } from './components/PcBridgeModal';
 import { QrShareModal } from './components/QrShareModal';
 import { SecretVaultModal } from './components/SecretVaultModal';
 import { SigilPadModal, type SigilId } from './components/SigilPadModal';
+import { MobilePagerShell } from './components/MobilePagerShell';
 import { SketchPadModal } from './components/SketchPadModal';
 import { SmartSidebar } from './components/SmartSidebar';
 import { SmartWidgetStack, type PredictedAppItem } from './components/SmartWidgetStack';
@@ -346,14 +347,14 @@ const ORGANIZED_BOOK_SEEDS: Record<string, CardEntry[]> = {
     { id: 'st-camraw', name: 'Expert RAW Camera', path: 'action://camera-raw', kind: 'app', category: 'Optics' },
   ],
   creator: [
-    { id: 'med-yt', name: 'Chase Hamilton (@chaseham00)', path: 'https://www.youtube.com/@chaseham00', kind: 'web', category: 'YouTube', iconUrl: 'https://www.google.com/s2/favicons?domain=youtube.com&sz=128' },
+    { id: 'med-yt', name: 'YouTube', path: 'action://my-youtube', kind: 'app', category: 'YouTube', iconUrl: 'https://www.google.com/s2/favicons?domain=youtube.com&sz=128' },
     { id: 'med-cr', name: 'Crunchyroll', path: 'action://media-crunchyroll', kind: 'app', category: 'Anime', iconUrl: 'https://www.google.com/s2/favicons?domain=crunchyroll.com&sz=128' },
     { id: 'med-dtv', name: 'DIRECTV', path: 'action://media-directv', kind: 'app', category: 'Live TV', iconUrl: 'https://www.google.com/s2/favicons?domain=directv.com&sz=128' },
     { id: 'med-nf', name: 'Netflix', path: 'action://media-netflix', kind: 'app', category: 'Streaming', iconUrl: 'https://www.google.com/s2/favicons?domain=netflix.com&sz=128' },
     { id: 'med-prime', name: 'Amazon Prime', path: 'action://media-amazon', kind: 'app', category: 'Streaming', iconUrl: 'https://www.google.com/s2/favicons?domain=primevideo.com&sz=128' },
     { id: 'med-ytm', name: 'YouTube Music', path: 'action://music-ytmusic', kind: 'app', category: 'Music', iconUrl: 'https://www.google.com/s2/favicons?domain=music.youtube.com&sz=128' },
     { id: 'med-spotify', name: 'Spotify', path: 'action://music-spotify', kind: 'app', category: 'Music', iconUrl: 'https://www.google.com/s2/favicons?domain=spotify.com&sz=128' },
-    { id: 'med-twitch', name: 'Twitch', path: 'https://www.twitch.tv', kind: 'web', category: 'Live', iconUrl: 'https://www.google.com/s2/favicons?domain=twitch.tv&sz=128' },
+    { id: 'med-twitch', name: 'Twitch', path: 'action://media-twitch', kind: 'app', category: 'Live', iconUrl: 'https://www.google.com/s2/favicons?domain=twitch.tv&sz=128' },
     { id: 'med-nest', name: 'Nest Doorbell', path: 'action://nest-camera', kind: 'app', category: 'Smart Home' },
     { id: 'med-blink', name: 'Blink Camera', path: 'action://blink-camera', kind: 'app', category: 'Smart Home' },
   ],
@@ -393,6 +394,8 @@ const ORGANIZED_BOOK_SEEDS: Record<string, CardEntry[]> = {
     { id: 'man-hold', name: 'Tip: Hold Any App = 1/2 Screen', path: 'action://open-auto', kind: 'app', category: 'Gesture' },
     { id: 'man-viz', name: 'Live Audio Visualizer & Captions', path: 'action://open-viz', kind: 'app', category: 'Audio AI' },
     { id: 'man-quiz', name: 'AI Study Flashcards & Quiz Deck', path: 'action://open-quiz', kind: 'app', category: 'Certs' },
+    { id: 'man-bt-mouse', name: 'Bluetooth PC Mouse & Keyboard', path: 'action://bt-mouse', kind: 'app', category: 'PC Remote' },
+    { id: 'man-bt-wheel', name: 'Bluetooth Steering Wheel & Gamepad', path: 'action://bt-wheel', kind: 'app', category: 'Gaming' },
     { id: 'man-trackpad', name: 'Wireless PC Trackpad & Keyboard', path: 'action://open-pc-link', kind: 'app', category: 'PC Remote' },
     { id: 'man-reader', name: 'Split-Screen Book Reader & Tutor', path: 'action://open-reader', kind: 'app', category: 'Study AI' },
     { id: 'man-dice', name: 'Desk Dice, Wheel & Brass Coin', path: 'action://open-dice', kind: 'app', category: 'Tabletop' },
@@ -513,8 +516,15 @@ export default function App() {
     loadJson<'1x' | '2x' | '3x'>(SCREEN_MODE_STORAGE_KEY, '1x')
   );
   const [deckLayout, setDeckLayout] = useState<DeckLayoutMode>('book');
-  const [bookOpen, setBookOpen] = useState<boolean>(true);
+  const [bookOpen, setBookOpen] = useState<boolean>(() => {
+    const isAndroidHost =
+      typeof window !== 'undefined' && Boolean((window as unknown as { ChamAndroid?: unknown }).ChamAndroid);
+    return !isAndroidHost;
+  });
   const [clearDeskView, setClearDeskView] = useState<'3d' | 'widgets'>('3d');
+  const [mobileCleanMode, setMobileCleanMode] = useState<boolean>(() =>
+    loadJson<boolean>('cham.mobileCleanMode.v1', true)
+  );
   const [draggedBookId, setDraggedBookId] = useState<string | null>(null);
   const [deskRoomMode, setDeskRoomMode] = useState<boolean>(() =>
     loadJson<boolean>(DESK_ROOM_STORAGE_KEY, false)
@@ -962,13 +972,50 @@ export default function App() {
           break;
         }
         case 'motionEvent': {
-          const ev = msg.payload as { kind?: string; dir?: string };
+          const ev = msg.payload as { kind?: string; dir?: string; on?: boolean; clip?: string; fileName?: string };
           const ff = featureFlagsRef.current;
-          if (ev?.kind === 'zen-flip' && ff.zenFlip) {
+          const pcBase = loadJson<string>('cham.pcBridgeUrl.v1', 'http://192.168.1.100:8787').replace(/\/+$/, '');
+          if (ev?.kind === 'pocket-sleep') {
+            if (pcBase) {
+              fetch(`${pcBase}/api/action`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'media-play-pause' }),
+              }).catch(() => {});
+            }
+            showToast('Pocket Sleep → Paused PC media');
+          } else if (ev?.kind === 'pocket-wake') {
+            if (pcBase) {
+              fetch(`${pcBase}/api/input`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ kind: 'move', dx: 2, dy: 0 }),
+              }).catch(() => {});
+            }
+            showToast('Pocket Wake → Woke PC screen');
+          } else if (ev?.kind === 'screenshot-dropped') {
+            hapticSwitch();
+            showToast(`Screenshot auto-dropped → PC ChamDrops (${ev.fileName || 'image'})`);
+          } else if (ev?.kind === 'zen-flip' && ff.zenFlip) {
             setHubOpen(false);
             setSettingsOpen(false);
             setSigilPadOpen(false);
-            showToast('Zen Flip ON — Phone silenced & drawers closed');
+            if (pcBase) {
+              fetch(`${pcBase}/api/action`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'mute' }),
+              }).catch(() => {});
+              fetch(`${pcBase}/api/action`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'lock' }),
+              }).catch(() => {});
+            }
+            showToast('Face-Down Flip → Phone silenced, PC muted & locked');
+          } else if (ev?.kind === 'double-chop') {
+            hapticSwitch();
+            showToast(`Karate Chop → Flashlight ${ev.on ? 'ON' : 'OFF'}`);
           } else if (ev?.kind === 'wrist-twist' && ff.wristTwist) {
             hapticSwitch();
             setAiCameraOpen(true);
@@ -979,8 +1026,25 @@ export default function App() {
             showToast('Table Knock → Gesture Sigils Ready');
           } else if (ev?.kind === 'air-throw' && ff.airThrow) {
             hapticSwitch();
-            const target = deviceProfile.role === 'fold3' ? 'fold6' : 'fold3';
-            void handleBeamToDevice(target, 'open-videos', 'Air-Throw from Fold');
+            const clip = (ev.clip || '').trim();
+            if (clip && /^https?:\/\//i.test(clip)) {
+              fetch(`${pcBase}/api/action`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'open-url', extra: clip }),
+              }).catch(() => {});
+              showToast('Air-Flick → Opened link on PC');
+            } else if (clip) {
+              fetch(`${pcBase}/api/clipboard`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ text: clip }),
+              }).catch(() => {});
+              showToast('Air-Flick → Sent clipboard to PC');
+            } else {
+              const target = deviceProfile.role === 'fold3' ? 'fold6' : 'fold3';
+              void handleBeamToDevice(target, 'open-videos', 'Air-Throw from Fold');
+            }
           } else if (ev?.kind === 'desk-spin' && ff.deskSpin) {
             hapticPageFlip();
             const order: Array<'obsidian' | 'heritage' | 'blueprint' | 'crimson'> = [
@@ -1288,6 +1352,8 @@ export default function App() {
         setReaderTutorOpen(true);
       } else if (act === 'open-dice') {
         setDiceWheelOpen(true);
+      } else if (act === 'open-sigils') {
+        setSigilPadOpen(true);
       } else {
         sendHostMessage('systemAction', { action: act });
         showToast(`Running ${item.name}`);
@@ -1782,7 +1848,9 @@ export default function App() {
     return <FileText size={iconPx} strokeWidth={1.75} />;
   };
 
-  const isAndroid = shellState.platform === 'android';
+  const isAndroid =
+    shellState.platform === 'android' ||
+    (typeof window !== 'undefined' && Boolean((window as unknown as { ChamAndroid?: unknown }).ChamAndroid));
   const availableSurfaces = useMemo(
     () => (isAndroid ? SURFACE_OPTIONS.filter((o) => o.id !== 'windows') : SURFACE_OPTIONS),
     [isAndroid]
@@ -2136,8 +2204,11 @@ export default function App() {
       shakeAction: automations.shakeAction,
       autoPopDoorbell: automations.autoPopDoorbell,
       batteryCapAlert: automations.batteryCapAlert,
+      pocketSmartEnabled: automations.pocketSmart ?? true,
+      autoDropScreenshots: automations.autoDropScreenshots ?? true,
+      pcBridgeUrl,
     });
-  }, [automations]);
+  }, [automations, pcBridgeUrl]);
 
   // Auto-Roomba Organizer: silently file newly installed apps into the right books
   const autoSortedRef = useRef(false);
@@ -2412,6 +2483,88 @@ export default function App() {
         if (hubOpen) setHubOpen(false);
       }}
     >
+      {isAndroid && mobileCleanMode && !bookOpen && (
+        <MobilePagerShell
+          timeString={timeString}
+          dateString={dateString}
+          telemetry={telemetry}
+          workspaces={workspaces}
+          allApps={desktopItems.map((d) => ({
+            id: `desk-${d.path}`,
+            name: d.name,
+            path: d.path,
+            kind: d.kind === 'folder' ? 'folder' : 'app',
+            category: 'Installed',
+          }))}
+          unreadAlerts={notifications.items.filter((n) => !n.ongoing).length}
+          notesPreview={notes}
+          onOpenBinder={(wsId) => {
+            setActiveBinderId(wsId);
+            setBookOpen(true);
+          }}
+          onOpenAllApps={() => {
+            setActiveBinderId('windows');
+            setBookOpen(true);
+          }}
+          onOpenSearch={() => setPaletteOpen(true)}
+          onLaunchEntry={recordAndOpen}
+          onSystemAction={(action, extra) => sendHostMessage('systemAction', { action, extra })}
+          onPcAction={(action) => {
+            const pcBase = pcBridgeUrl.replace(/\/+$/, '');
+            fetch(`${pcBase}/api/action`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ action }),
+            }).catch(() => {});
+            showToast(`Sent "${action}" to Windows PC`);
+          }}
+          onOpenModal={(modal) => {
+            if (modal === 'weather') setWeatherModalOpen(true);
+            else if (modal === 'sigils') setSigilPadOpen(true);
+            else if (modal === 'pc-link') setPcBridgeOpen(true);
+            else if (modal === 'voice-ai') setVoiceAiOpen(true);
+            else if (modal === 'cams') setCameraModalOpen(true);
+            else if (modal === 'xbox') setXboxModalOpen(true);
+            else if (modal === 'studio') setCreatorDeskOpen(true);
+            else if (modal === 'alerts') setNotifModalOpen(true);
+            else if (modal === 'automations') setAutomationsOpen(true);
+            else if (modal === 'customizer') setCustomizerOpen(true);
+            else if (modal === 'book-editor') setBookEditorOpen(true);
+            else if (modal === 'control-center') setControlCenterOpen(true);
+            else if (modal === 'drive') setDrivingDeckOpen(true);
+            else if (modal === 'vault') setVaultModalOpen(true);
+          }}
+          onSwitchClassicDesk={() => {
+            setMobileCleanMode(false);
+            window.localStorage.setItem('cham.mobileCleanMode.v1', 'false');
+          }}
+        />
+      )}
+      {isAndroid && !mobileCleanMode && (
+        <button
+          type="button"
+          onClick={() => {
+            setMobileCleanMode(true);
+            setBookOpen(false);
+            window.localStorage.setItem('cham.mobileCleanMode.v1', 'true');
+          }}
+          style={{
+            position: 'fixed',
+            top: 8,
+            right: 8,
+            zIndex: 60,
+            padding: '6px 12px',
+            borderRadius: 999,
+            border: '1px solid #c9a45c',
+            background: '#202226',
+            color: '#c9a45c',
+            fontSize: '0.75rem',
+            fontWeight: 600,
+          }}
+        >
+          Clean Pages
+        </button>
+      )}
       {!deskRoomMode && backdropImage && (
         <img
           src={backdropImage}
@@ -4959,6 +5112,7 @@ export default function App() {
             onReceiveClip={(clip) =>
               setClipboardHistory((prev) => [clip, ...prev.filter((c) => c !== clip)].slice(0, 8))
             }
+            onOpenBtMouse={() => sendHostMessage('systemAction', { action: 'bt-mouse' })}
             onToast={showToast}
             onClose={() => setPcBridgeOpen(false)}
           />
@@ -5114,15 +5268,41 @@ export default function App() {
           <SigilPadModal
             onTriggerSigil={(sigil: SigilId) => {
               setSigilPadOpen(false);
-              if (sigil === 'V') setCreatorDeskOpen(true);
-              else if (sigil === 'A') sendHostMessage('systemAction', { action: 'antigravity' });
+              const pcBase = pcBridgeUrl.replace(/\/+$/, '');
+              if (sigil === 'V') {
+                if (pcBase) {
+                  fetch(`${pcBase}/api/action`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'open-url', extra: 'https://www.youtube.com' }),
+                  }).catch(() => {});
+                }
+                setCreatorDeskOpen(true);
+                showToast('Sigil V → Opened YouTube on PC');
+              } else if (sigil === 'A') sendHostMessage('systemAction', { action: 'antigravity' });
               else if (sigil === 'S') sendHostMessage('systemAction', { action: 'take-screenshot' });
               else if (sigil === 'O') setAiKioskOpen(true);
               else if (sigil === 'C') setAiCameraOpen(true);
-              else if (sigil === 'L') setLampLevel((v) => (v > 0 ? 0 : 70));
-              else if (sigil === 'Z') handleGameMode();
-              else if (sigil === 'M') setRadioModalOpen(true);
-              else if (sigil === 'X') {
+              else if (sigil === 'L') {
+                if (pcBase) {
+                  fetch(`${pcBase}/api/action`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'lock' }),
+                  }).catch(() => {});
+                }
+                showToast('Sigil L → Locked Windows PC');
+              } else if (sigil === 'Z') handleGameMode();
+              else if (sigil === 'M') {
+                if (pcBase) {
+                  fetch(`${pcBase}/api/action`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'mute' }),
+                  }).catch(() => {});
+                }
+                showToast('Sigil M → Muted Windows PC');
+              } else if (sigil === 'X') {
                 const cfg = loadXboxWakeConfig();
                 if (cfg.liveId.trim()) {
                   sendHostMessage('systemAction', {

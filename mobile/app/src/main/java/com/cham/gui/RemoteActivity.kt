@@ -4,6 +4,8 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
 import android.content.BroadcastReceiver
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -15,6 +17,7 @@ import android.hardware.SensorManager
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.speech.RecognizerIntent
 import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
 import android.view.WindowManager
@@ -53,13 +56,32 @@ class RemoteActivity : AppCompatActivity() {
 
     @Volatile private var target = "bt"
     @Volatile private var webReady = false
+    private var pendingTarget: String? = null
+    private var pendingTab: String? = null
     private var volumeKeysEnabled = true
+    private var walkAwayLock = false
+    private var pcBridgeUrl = "http://192.168.1.100:8787"
     private var lgPlaying = true
 
     private var sensorManager: SensorManager? = null
     private var airActive = false
     private var airSensitivity = 26f
+    private var wheelActive = false
+    private var wheelSteerDir = 0
+    private var lastWheelUiMs = 0L
     private val gravity = floatArrayOf(0f, 0f, 9.81f)
+
+    private val voiceToPcLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == RESULT_OK) {
+            val text = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.trim().orEmpty()
+            if (text.isNotEmpty()) {
+                sendText(text)
+                sendToUi("toast", JSONObject().put("text", "Typed: ${text.take(40)}"))
+            }
+        }
+    }
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -84,6 +106,29 @@ class RemoteActivity : AppCompatActivity() {
     private val gravityListener = object : SensorEventListener {
         override fun onSensorChanged(event: SensorEvent) {
             System.arraycopy(event.values, 0, gravity, 0, 3)
+            if (wheelActive) {
+                // Holding the phone like a steering wheel (landscape or portrait): use lateral tilt.
+                val tilt = (-event.values[0] / SensorManager.GRAVITY_EARTH).coerceIn(-1f, 1f)
+                val nextDir = when {
+                    tilt < -0.22f -> -1
+                    tilt > 0.22f -> 1
+                    else -> 0
+                }
+                if (nextDir != wheelSteerDir) {
+                    val leftStroke = HidKeys.parseCombo("a")
+                    val rightStroke = HidKeys.parseCombo("d")
+                    if (wheelSteerDir == -1 && leftStroke != null) hid.setKeyHeld(leftStroke.usage, 0, false)
+                    if (wheelSteerDir == 1 && rightStroke != null) hid.setKeyHeld(rightStroke.usage, 0, false)
+                    if (nextDir == -1 && leftStroke != null) hid.setKeyHeld(leftStroke.usage, 0, true)
+                    if (nextDir == 1 && rightStroke != null) hid.setKeyHeld(rightStroke.usage, 0, true)
+                    wheelSteerDir = nextDir
+                }
+                val now = System.currentTimeMillis()
+                if (webReady && now - lastWheelUiMs > 45L) {
+                    lastWheelUiMs = now
+                    sendToUi("wheel", JSONObject().put("angle", (tilt * 90f).toInt()).put("dir", nextDir))
+                }
+            }
         }
         override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
     }
@@ -120,7 +165,17 @@ class RemoteActivity : AppCompatActivity() {
         WindowCompat.setDecorFitsSystemWindows(window, true)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
-        hid = HidRemote(this) { pushState() }
+        val prefs = getSharedPreferences("cham_remote_prefs", Context.MODE_PRIVATE)
+        walkAwayLock = prefs.getBoolean("walk_away_lock", false)
+        pcBridgeUrl = prefs.getString("pc_bridge_url", "http://192.168.1.100:8787") ?: "http://192.168.1.100:8787"
+
+        hid = HidRemote(
+            this,
+            onChange = { pushState() },
+            onHostDisconnected = { hostName ->
+                if (walkAwayLock) triggerWalkAwayLock(hostName)
+            }
+        )
         lg = LgTvClient(this) { pushState() }
 
         val assetLoader = WebViewAssetLoader.Builder()
@@ -165,8 +220,31 @@ class RemoteActivity : AppCompatActivity() {
             registerReceiver(btStateReceiver, filter)
         }
 
+        applyLaunchIntent(intent)
         requestBtPermissionsThenStart()
         webView.loadUrl("https://appassets.androidplatform.net/assets/remote/index.html")
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        applyLaunchIntent(intent)
+    }
+
+    private fun applyLaunchIntent(incoming: Intent?) {
+        val t = incoming?.getStringExtra("target")?.takeIf { it == "bt" || it == "lg" }
+        val tab = incoming?.getStringExtra("tab")?.takeIf { it in setOf("remote", "pad", "keys", "deck", "wheel") }
+        if (t == null && tab == null) return
+        if (t != null) target = t
+        if (webReady) {
+            val nav = JSONObject()
+            if (t != null) nav.put("target", t)
+            if (tab != null) nav.put("tab", tab)
+            sendToUi("navigate", nav)
+        } else {
+            pendingTarget = t
+            pendingTab = tab
+        }
     }
 
     private fun requestBtPermissionsThenStart() {
@@ -204,6 +282,11 @@ class RemoteActivity : AppCompatActivity() {
     override fun onPause() {
         super.onPause()
         airActive = false
+        if (wheelActive) {
+            wheelActive = false
+            wheelSteerDir = 0
+            hid.releaseAllKeys()
+        }
         sensorManager?.unregisterListener(gravityListener)
         sensorManager?.unregisterListener(gyroListener)
     }
@@ -310,8 +393,64 @@ class RemoteActivity : AppCompatActivity() {
         else -> HidRemote.BUTTON_LEFT
     }
 
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && webReady) pushClipboard()
+    }
+
+    private fun readPhoneClipboard(): String {
+        return try {
+            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            cm.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString()?.trim().orEmpty()
+        } catch (_: Exception) {
+            ""
+        }
+    }
+
+    private fun pushClipboard() {
+        if (!webReady) return
+        sendToUi("clipboard", JSONObject().put("text", readPhoneClipboard().take(400)))
+    }
+
+    private fun triggerWalkAwayLock(hostName: String) {
+        val base = pcBridgeUrl.trim().trimEnd('/')
+        if (base.isEmpty()) return
+        Thread {
+            try {
+                val conn = (java.net.URL("$base/api/action").openConnection() as java.net.HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    doOutput = true
+                    connectTimeout = 2500
+                    readTimeout = 3000
+                    setRequestProperty("Content-Type", "application/json")
+                }
+                conn.outputStream.use { it.write("""{"action":"lock"}""".toByteArray()) }
+                val code = conn.responseCode
+                conn.disconnect()
+                if (code in 200..299) {
+                    sendToUi("toast", JSONObject().put("text", "Walk-Away Lock → Locked $hostName"))
+                }
+            } catch (_: Exception) {
+                // PC offline or unreachable
+            }
+        }.start()
+    }
+
     inner class Bridge {
-        @JavascriptInterface fun ready() { webReady = true; pushState() }
+        @JavascriptInterface fun ready() {
+            webReady = true
+            val t = pendingTarget
+            val tab = pendingTab
+            pendingTarget = null
+            pendingTab = null
+            if (t != null || tab != null) {
+                val nav = JSONObject()
+                if (t != null) nav.put("target", t)
+                if (tab != null) nav.put("tab", tab)
+                sendToUi("navigate", nav)
+            }
+            pushState()
+        }
 
         @JavascriptInterface fun setTarget(t: String) {
             target = if (t == "lg") "lg" else "bt"
@@ -349,6 +488,37 @@ class RemoteActivity : AppCompatActivity() {
         @JavascriptInterface fun airMouse(on: Boolean) = setAir(on)
         @JavascriptInterface fun setAirSensitivity(value: Float) { airSensitivity = value.coerceIn(4f, 80f) }
         @JavascriptInterface fun setVolumeKeys(on: Boolean) { volumeKeysEnabled = on }
+
+        @JavascriptInterface fun startVoiceType() = runOnUiThread {
+            try {
+                val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                    putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak to type on connected PC or TV")
+                }
+                voiceToPcLauncher.launch(i)
+            } catch (_: Exception) {
+                sendToUi("toast", JSONObject().put("text", "Voice typing unavailable on this device."))
+            }
+        }
+
+        @JavascriptInterface fun wheelMode(on: Boolean) = runOnUiThread {
+            wheelActive = on
+            if (!on) {
+                wheelSteerDir = 0
+                hid.releaseAllKeys()
+            } else {
+                val sm = sensorManager
+                sm?.getDefaultSensor(Sensor.TYPE_GRAVITY)?.let {
+                    sm.registerListener(gravityListener, it, SensorManager.SENSOR_DELAY_GAME)
+                }
+            }
+        }
+
+        @JavascriptInterface fun holdKey(combo: String, down: Boolean) {
+            if (target != "bt") return
+            val s = HidKeys.parseCombo(combo) ?: return
+            hid.setKeyHeld(s.usage, s.mods, down)
+        }
 
         @JavascriptInterface fun haptic() = runOnUiThread {
             webView.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
@@ -391,6 +561,65 @@ class RemoteActivity : AppCompatActivity() {
                 val ips = LgTvClient.discover(this@RemoteActivity)
                 sendToUi("lgFound", JSONArray(ips))
             }.start()
+        }
+
+        @JavascriptInterface fun refreshClipboard() = runOnUiThread { pushClipboard() }
+
+        @JavascriptInterface fun typeClipboard() = runOnUiThread {
+            val txt = readPhoneClipboard()
+            if (txt.isEmpty()) {
+                sendToUi("toast", JSONObject().put("text", "Phone clipboard is empty."))
+                return@runOnUiThread
+            }
+            sendText(txt)
+            sendToUi("toast", JSONObject().put("text", "Typed clipboard (${txt.length} chars)"))
+        }
+
+        @JavascriptInterface fun pullPcClipboard() {
+            val base = pcBridgeUrl.trim().trimEnd('/')
+            if (base.isEmpty()) {
+                sendToUi("toast", JSONObject().put("text", "Set PC Bridge URL in Settings first."))
+                return
+            }
+            Thread {
+                try {
+                    val conn = (java.net.URL("$base/api/clipboard").openConnection() as java.net.HttpURLConnection).apply {
+                        requestMethod = "GET"
+                        connectTimeout = 2500
+                        readTimeout = 3000
+                    }
+                    val body = conn.inputStream.bufferedReader().use { it.readText() }
+                    conn.disconnect()
+                    val text = JSONObject(body).optString("text", "").trim()
+                    if (text.isEmpty()) {
+                        sendToUi("toast", JSONObject().put("text", "PC clipboard is empty."))
+                        return@Thread
+                    }
+                    runOnUiThread {
+                        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        cm.setPrimaryClip(ClipData.newPlainText("PC Clipboard", text))
+                        pushClipboard()
+                        sendToUi("toast", JSONObject().put("text", "Copied from PC: ${text.take(36)}"))
+                    }
+                } catch (_: Exception) {
+                    sendToUi("toast", JSONObject().put("text", "PC Bridge offline — check URL in Settings."))
+                }
+            }.start()
+        }
+
+        @JavascriptInterface fun setWalkAwayLock(on: Boolean) {
+            walkAwayLock = on
+            getSharedPreferences("cham_remote_prefs", Context.MODE_PRIVATE)
+                .edit().putBoolean("walk_away_lock", on).apply()
+        }
+
+        @JavascriptInterface fun setPcBridgeUrl(url: String) {
+            val clean = url.trim()
+            if (clean.isNotEmpty()) {
+                pcBridgeUrl = clean
+                getSharedPreferences("cham_remote_prefs", Context.MODE_PRIVATE)
+                    .edit().putString("pc_bridge_url", clean).apply()
+            }
         }
 
         @JavascriptInterface fun close() = runOnUiThread { finish() }

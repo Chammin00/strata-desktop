@@ -163,7 +163,9 @@ export interface NotificationSnapshot {
 }
 
 export interface AutomationsConfig {
-  shakeAction: 'screenshot' | 'camera' | 'flashlight' | 'off';
+  shakeAction: 'burst10' | 'screenshot' | 'camera' | 'flashlight' | 'off';
+  pocketSmart?: boolean;
+  autoDropScreenshots?: boolean;
   autoPopDoorbell: boolean;
   autoRoombaOrganizer: boolean;
   autoGameMode: boolean;

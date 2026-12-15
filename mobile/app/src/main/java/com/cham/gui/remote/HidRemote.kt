@@ -19,7 +19,11 @@ import java.util.concurrent.TimeUnit
  * composite Bluetooth keyboard + mouse + media remote using the Android HID Device profile.
  */
 @SuppressLint("MissingPermission")
-class HidRemote(context: Context, private val onChange: () -> Unit) {
+class HidRemote(
+    context: Context,
+    private val onChange: () -> Unit,
+    private val onHostDisconnected: ((String) -> Unit)? = null
+) {
 
     private val appContext = context.applicationContext
     private val adapter: BluetoothAdapter? =
@@ -31,6 +35,8 @@ class HidRemote(context: Context, private val onChange: () -> Unit) {
     private var host: BluetoothDevice? = null
     private var pendingConnect: String? = null
     private var buttons = 0
+    private val heldKeys = LinkedHashSet<Int>()
+    private var heldMods = 0
 
     private val moveLock = Any()
     private var pendingDx = 0f
@@ -60,7 +66,11 @@ class HidRemote(context: Context, private val onChange: () -> Unit) {
         override fun onConnectionStateChanged(device: BluetoothDevice?, state: Int) {
             when (state) {
                 BluetoothProfile.STATE_CONNECTED -> { host = device; lastError = "" }
-                BluetoothProfile.STATE_DISCONNECTED -> if (host?.address == device?.address) host = null
+                BluetoothProfile.STATE_DISCONNECTED -> if (host?.address == device?.address) {
+                    val lostName = device?.let { safeName(it) } ?: "PC"
+                    host = null
+                    onHostDisconnected?.invoke(lostName)
+                }
             }
             onChange()
         }
@@ -232,6 +242,35 @@ class HidRemote(context: Context, private val onChange: () -> Unit) {
     }
 
     fun stroke(stroke: HidKeys.Stroke) = sender.execute { pressAndRelease(stroke) }
+
+    /** Holds or releases a key for racing/gamepad controls with up to 6-key rollover. */
+    fun setKeyHeld(usage: Int, mods: Int, down: Boolean) = sender.execute {
+        if (down) {
+            if (mods != 0) heldMods = heldMods or mods
+            if (usage != 0 && heldKeys.size < 6) heldKeys.add(usage)
+        } else {
+            if (mods != 0) heldMods = heldMods and mods.inv()
+            if (usage != 0) heldKeys.remove(usage)
+        }
+        sendHeldKeyboardReport()
+    }
+
+    fun releaseAllKeys() = sender.execute {
+        heldKeys.clear()
+        heldMods = 0
+        sendHeldKeyboardReport()
+    }
+
+    private fun sendHeldKeyboardReport() {
+        val report = ByteArray(8)
+        report[0] = heldMods.toByte()
+        var idx = 2
+        for (k in heldKeys) {
+            if (idx >= 8) break
+            report[idx++] = k.toByte()
+        }
+        send(ID_KEYBOARD, report)
+    }
 
     private fun pressAndRelease(stroke: HidKeys.Stroke) {
         if (stroke.mods != 0 && stroke.usage == 0) {
