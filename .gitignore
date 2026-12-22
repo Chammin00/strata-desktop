@@ -36,6 +36,9 @@ ios26-os/android/local.properties
 *.mp4
 Screenshot_*.jpg
 
+# Local Personal Chrome Bookmark Organizer & Backups
+chrome-bookmark-organizer/
+
 # System & Editor
 .DS_Store
 Thumbs.db
