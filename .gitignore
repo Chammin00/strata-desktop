@@ -28,6 +28,10 @@ ios26-os/android/.gradle/
 ios26-os/android/.kotlin/
 ios26-os/android/**/build/
 ios26-os/android/local.properties
+rhel10-study-apk/android/.gradle/
+rhel10-study-apk/android/.kotlin/
+rhel10-study-apk/android/**/build/
+rhel10-study-apk/android/local.properties
 *.apk
 *.aab
 

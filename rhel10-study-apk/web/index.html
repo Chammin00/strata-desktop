@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>RHEL 10 EX200 Study</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-badge">RHCSA</span>
+        <div class="brand-copy">
+          <h1>RHEL 10 EX200 Study</h1>
+          <span id="headerSubtitle" class="brand-sub">Offline Lab · Flashcards · Mock Exam</span>
+        </div>
+      </div>
+      <div class="header-stats">
+        <span id="xpPill" class="stat-pill">0 XP</span>
+        <span id="readyPill" class="stat-pill green">0% Ready</span>
+      </div>
+    </header>
+
+    <main id="mainView" class="main-view" role="main"></main>
+
+    <nav class="tabbar" aria-label="Study sections">
+      <button type="button" class="tab-btn active" data-tab="labs">
+        <span class="tab-code">&gt;_</span>
+        <span>30 Labs</span>
+      </button>
+      <button type="button" class="tab-btn" data-tab="exam">
+        <span class="tab-code">EX</span>
+        <span>Mock Exam</span>
+      </button>
+      <button type="button" class="tab-btn" data-tab="cards">
+        <span class="tab-code">FC</span>
+        <span>Flashcards</span>
+      </button>
+      <button type="button" class="tab-btn" data-tab="cheat">
+        <span class="tab-code">REF</span>
+        <span>Cheat Sheet</span>
+      </button>
+    </nav>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  </div>
+
+  <script src="rhel10_quests.js"></script>
+  <script src="mock_exam_data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

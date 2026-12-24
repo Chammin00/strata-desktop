@@ -94,6 +94,7 @@ import { MobilePagerShell } from './components/MobilePagerShell';
 import { SketchPadModal } from './components/SketchPadModal';
 import { SmartSidebar } from './components/SmartSidebar';
 import { SmartWidgetStack, type PredictedAppItem } from './components/SmartWidgetStack';
+import { PersonalWidgetDeck } from './components/PersonalWidgetDeck';
 import { StudioDesk } from './components/StudioDesk';
 import { StudyQuizModal } from './components/StudyQuizModal';
 import { VoiceAiModal } from './components/VoiceAiModal';
@@ -538,6 +539,7 @@ export default function App() {
   const [notepadModalOpen, setNotepadModalOpen] = useState<boolean>(false);
   const [weatherOpen, setWeatherOpen] = useState<boolean>(true);
   const [weatherModalOpen, setWeatherModalOpen] = useState<boolean>(false);
+  const [widgetStudioOpen, setWidgetStudioOpen] = useState<boolean>(false);
   const [weatherSummary, setWeatherSummary] = useState<string>('');
   const [cameraModalOpen, setCameraModalOpen] = useState<boolean>(false);
   const [tvModalOpen, setTvModalOpen] = useState<boolean>(false);
@@ -2779,6 +2781,17 @@ export default function App() {
                 </button>
                 <button
                   type="button"
+                  className={`hub-tile ${widgetStudioOpen ? 'lit' : ''}`}
+                  onClick={() => {
+                    setWidgetStudioOpen((o) => !o);
+                    setHubOpen(false);
+                  }}
+                >
+                  <LayoutGrid size={14} strokeWidth={2} />
+                  <span>My Widgets</span>
+                </button>
+                <button
+                  type="button"
                   className={`hub-tile ${cameraModalOpen ? 'lit' : ''}`}
                   onClick={() => {
                     setCameraModalOpen((o) => !o);
@@ -3688,6 +3701,14 @@ export default function App() {
                 sendHostMessage('systemAction', { action: 'roomba-cleanup' });
                 showToast('Roomba RAM Boost & Device Care complete');
               }}
+            />
+            <PersonalWidgetDeck
+              mode="rail"
+              onOpenPath={(path) => sendHostMessage('openPath', { path })}
+              onCopyText={handleCopyClip}
+              onOpenStudio={() => setWidgetStudioOpen(true)}
+              onOpenStudyQuiz={() => setStudyQuizOpen(true)}
+              onToast={showToast}
             />
             <MiniDeskTv
               onMediaAction={(action) => sendHostMessage('systemAction', { action })}
@@ -4777,6 +4798,30 @@ export default function App() {
             <WeatherWidget
               onClose={() => setWeatherModalOpen(false)}
               onSummaryChange={setWeatherSummary}
+            />
+          </div>
+        </div>
+      )}
+
+      {widgetStudioOpen && (
+        <div
+          className="modal-backdrop"
+          onClick={() => setWidgetStudioOpen(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Personal Widget Studio"
+        >
+          <div onClick={(e) => e.stopPropagation()}>
+            <PersonalWidgetDeck
+              mode="studio"
+              onOpenPath={(path) => sendHostMessage('openPath', { path })}
+              onCopyText={handleCopyClip}
+              onOpenStudyQuiz={() => {
+                setWidgetStudioOpen(false);
+                setStudyQuizOpen(true);
+              }}
+              onClose={() => setWidgetStudioOpen(false)}
+              onToast={showToast}
             />
           </div>
         </div>

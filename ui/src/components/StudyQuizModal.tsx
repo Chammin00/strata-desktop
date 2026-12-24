@@ -17,11 +17,13 @@ interface Flashcard {
 }
 
 const DECKS: Record<string, Flashcard[]> = {
-  'RHCSA (RHEL 9)': [
+  'RHCSA (RHEL 10)': [
+    { q: 'Where do rootless Podman Quadlet .container unit files live in RHEL 10?', a: '~/.config/containers/systemd/<name>.container (then run systemctl --user daemon-reload)' },
+    { q: 'How do you add a user-scoped Flatpak remote in RHEL 10?', a: 'flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo' },
     { q: 'Which command restores default SELinux file contexts recursively?', a: 'restorecon -Rv /path/to/dir' },
-    { q: 'How do you open TCP port 8080 permanently in firewalld and apply immediately?', a: 'firewall-cmd --permanent --add-port=8080/tcp && firewall-cmd --reload' },
+    { q: 'How do you open TCP port 82 permanently in firewalld and authorize httpd in SELinux?', a: 'firewall-cmd --permanent --add-port=82/tcp && firewall-cmd --reload && semanage port -a -t http_port_t -p tcp 82' },
     { q: 'How do you extend a logical volume and grow its XFS filesystem in one command?', a: 'lvextend -r -L +2G /dev/vg_name/lv_name' },
-    { q: 'How do you enable and immediately start a systemd service?', a: 'systemctl enable --now <service>' },
+    { q: 'How do you enable and immediately start a systemd service or timer?', a: 'systemctl enable --now <unit>' },
   ],
   PowerShell: [
     { q: 'Which attribute enables -WhatIf and -Confirm support on a PowerShell function?', a: '[CmdletBinding(SupportsShouldProcess)]' },
@@ -50,7 +52,7 @@ export function StudyQuizModal({
   onToast,
   onClose,
 }: StudyQuizModalProps) {
-  const [deckName, setDeckName] = useState<string>('RHCSA (RHEL 9)');
+  const [deckName, setDeckName] = useState<string>('RHCSA (RHEL 10)');
   const [customCards, setCustomCards] = useState<Flashcard[]>([]);
   const [idx, setIdx] = useState(0);
   const [flipped, setFlipped] = useState(false);
@@ -58,7 +60,7 @@ export function StudyQuizModal({
   const [topic, setTopic] = useState('');
   const [generating, setGenerating] = useState(false);
 
-  const cards = deckName === 'AI Custom' && customCards.length > 0 ? customCards : DECKS[deckName] ?? DECKS['RHCSA (RHEL 9)'];
+  const cards = deckName === 'AI Custom' && customCards.length > 0 ? customCards : DECKS[deckName] ?? DECKS['RHCSA (RHEL 10)'];
   const current = cards[idx % cards.length];
 
   const speakCard = () => {
