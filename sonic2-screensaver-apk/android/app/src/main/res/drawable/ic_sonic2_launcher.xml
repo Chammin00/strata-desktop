@@ -1,0 +1,25 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:fillColor="#0B2358" android:pathData="M0,0h108v108h-108z" />
+    <!-- Classic Golden Ring -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFD23F"
+        android:strokeWidth="10"
+        android:pathData="M54,18 A36,36 0 1,1 53.9,18 Z" />
+    <!-- Sonic Blue Quill Silhouette -->
+    <path
+        android:fillColor="#1D6BFF"
+        android:pathData="M34,58 C34,42 46,32 62,34 L48,44 L68,46 L52,56 L72,62 C64,72 44,74 34,58 Z" />
+    <!-- Tails Gold Accent -->
+    <path
+        android:fillColor="#FF9F1C"
+        android:pathData="M24,68 C32,62 42,66 44,74 C36,78 26,76 24,68 Z" />
+    <!-- Red Ribbon Accent -->
+    <path
+        android:fillColor="#E62229"
+        android:pathData="M18,78 L90,78 L84,88 L24,88 Z" />
+</vector>

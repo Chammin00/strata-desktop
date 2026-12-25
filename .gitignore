@@ -32,8 +32,14 @@ rhel10-study-apk/android/.gradle/
 rhel10-study-apk/android/.kotlin/
 rhel10-study-apk/android/**/build/
 rhel10-study-apk/android/local.properties
+sonic2-screensaver-apk/android/.gradle/
+sonic2-screensaver-apk/android/.kotlin/
+sonic2-screensaver-apk/android/**/build/
+sonic2-screensaver-apk/android/local.properties
 *.apk
 *.aab
+*.exe
+*.scr
 
 # Local Screenshots & Media Captures
 *.heic

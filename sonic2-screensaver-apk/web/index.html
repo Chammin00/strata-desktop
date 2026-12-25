@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Sonic 2 — All Zones Motion Screensaver</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <canvas id="stage"></canvas>
+  <div id="crtOverlay" class="crt-overlay"></div>
+
+  <!-- Minimal top-left live clock & zone pill (subtle in screensaver mode) -->
+  <div id="clockHud" class="clock-hud">
+    <div id="clockTime" class="clock-time tabular">12:00</div>
+    <div id="zoneTag" class="zone-tag">EMERALD HILL ZONE</div>
+  </div>
+
+  <!-- Tap-to-open Settings & Zone Switcher Overlay (hidden in DreamService mode) -->
+  <div id="controlsPanel" class="controls-panel hidden" role="dialog" aria-label="Screensaver Controls">
+    <div class="ctrl-head">
+      <div>
+        <h2>SONIC 2 · ALL 11 ZONES</h2>
+        <span class="ctrl-sub">Tap screen anytime to hide controls</span>
+      </div>
+      <button type="button" id="closeCtrlBtn" class="ctrl-btn">Hide</button>
+    </div>
+
+    <div class="ctrl-row">
+      <button type="button" id="prevZoneBtn" class="ctrl-btn">← Prev Zone</button>
+      <button type="button" id="nextZoneBtn" class="ctrl-btn primary">Next Zone →</button>
+      <button type="button" id="autoCycleBtn" class="ctrl-btn active">Auto-Cycle: ON</button>
+    </div>
+
+    <div class="ctrl-row">
+      <button type="button" id="speedBtn" class="ctrl-btn">Speed: 1.0x</button>
+      <button type="button" id="crtBtn" class="ctrl-btn active">CRT Scanlines: ON</button>
+      <button type="button" id="clockBtn" class="ctrl-btn active">Clock: ON</button>
+      <button type="button" id="tiltBtn" class="ctrl-btn active">Gyro Tilt: ON</button>
+    </div>
+
+    <div id="zoneGrid" class="zone-grid"></div>
+
+    <div class="ctrl-foot">
+      <button type="button" id="setDreamBtn" class="ctrl-btn gold">
+        Set as Phone Screen Saver (Android Settings)
+      </button>
+    </div>
+  </div>
+
+  <script src="engine.js"></script>
+</body>
+</html>
