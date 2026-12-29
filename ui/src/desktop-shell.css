@@ -4413,3 +4413,57 @@
   grid-column: 2 !important;
   grid-row: 1 / span 2 !important;
 }
+
+/* PC / Ultrawide 2D Character Sprite Parade (3 Vertical Layers, Background Untouched) */
+.pc-hbtn.pc-hbtn-active {
+  border-color: rgba(212, 180, 117, 0.55);
+  color: #f3dfb0;
+  background: rgba(212, 180, 117, 0.14);
+}
+
+.oneui-sprite-parade.is-desktop {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 40;
+}
+
+.oneui-sprite-parade.is-desktop .oneui-sprite-runner.is-knuckles {
+  top: 9vh;
+  height: 44px;
+  z-index: 43;
+  animation: oneui-glide-ltr 11.5s linear infinite;
+}
+
+.oneui-sprite-parade.is-desktop .oneui-sprite-duo.is-sonic-duo {
+  top: 46vh;
+  z-index: 42;
+  gap: 18px;
+  animation: oneui-run-ltr 9.5s linear infinite;
+}
+
+.oneui-sprite-parade.is-desktop .oneui-sprite-duo.is-dkc-duo {
+  top: 80vh;
+  z-index: 41;
+  gap: 18px;
+  animation: oneui-run-ltr 13s linear infinite;
+  animation-delay: -5.2s;
+}
+
+.oneui-sprite-parade.is-desktop .oneui-sprite-img.is-sonic {
+  height: 64px;
+}
+
+.oneui-sprite-parade.is-desktop .oneui-sprite-img.is-tails {
+  height: 60px;
+}
+
+.oneui-sprite-parade.is-desktop .oneui-sprite-img.is-diddy {
+  height: 64px;
+}
+
+.oneui-sprite-parade.is-desktop .oneui-sprite-img.is-dixie {
+  height: 60px;
+  transform: scaleX(-1);
+}

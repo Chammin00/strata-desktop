@@ -44,6 +44,7 @@ import { HardwareBridgeModal } from './components/HardwareBridgeModal';
 import { LocalhostRackWidget } from './components/LocalhostRackWidget';
 import { MiniTvWidget } from './components/MiniTvWidget';
 import { OllamaIntercomModal } from './components/OllamaIntercomModal';
+import { Retro2DMotionStage } from './components/Retro2DMotionStage';
 import { StudyCardWidget } from './components/StudyCardWidget';
 import { getApiBase, isAndroidApp } from './utils/apiBase';
 import { playBrassClick, playPageFlip, setSoundFxEnabled } from './utils/soundFx';
@@ -282,6 +283,14 @@ export default function DesktopShell() {
   const [ollamaOpen, setOllamaOpen] = useState(false);
   const [vaultOpen, setVaultOpen] = useState(false);
   const [hardwareOpen, setHardwareOpen] = useState(false);
+  const [retroSpritesOn, setRetroSpritesOn] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem('cham.pc.retroSprites');
+      return saved === null ? true : saved === '1';
+    } catch {
+      return true;
+    }
+  });
 
   // Mobile / Z Fold 6 Single vs Dual Screen + Independent UI Scale
   const [screenLayout, setScreenLayout] = useState<'auto' | 'single' | 'dual'>(() =>
@@ -1007,6 +1016,7 @@ export default function DesktopShell() {
       style={bgUrl ? { backgroundImage: `url(${bgUrl})` } : undefined}
     >
       <div className="pc-scrim pc-scrim-photo" />
+      {retroSpritesOn && <Retro2DMotionStage variant="desktop" />}
 
       {/* 1. Single Slim Top Header */}
       <header className="pc-header">
@@ -1096,6 +1106,27 @@ export default function DesktopShell() {
               <Plus size={11} />
             </button>
           </div>
+
+          <button
+            type="button"
+            className={`pc-hbtn ${retroSpritesOn ? 'pc-hbtn-active' : ''}`}
+            onClick={() => {
+              playBrassClick();
+              setRetroSpritesOn((prev) => {
+                const next = !prev;
+                try {
+                  localStorage.setItem('cham.pc.retroSprites', next ? '1' : '0');
+                } catch {
+                  // ignore storage quota
+                }
+                return next;
+              });
+            }}
+            title="Toggle 2D Retro Sprites (Sonic & Tails, Diddy & Dixie Kong, Knuckles)"
+          >
+            <Gamepad2 size={13} />
+            <span>{retroSpritesOn ? 'Sprites: On' : 'Sprites: Off'}</span>
+          </button>
 
           <button
             type="button"

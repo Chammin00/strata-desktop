@@ -1,7 +1,10 @@
 <resources>
     <style name="Theme.ChamGui" parent="Theme.AppCompat.NoActionBar">
-        <item name="android:windowBackground">#14161A</item>
-        <item name="android:statusBarColor">#14161A</item>
-        <item name="android:navigationBarColor">#14161A</item>
+        <item name="android:windowBackground">#060913</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+        <item name="android:enforceNavigationBarContrast">false</item>
+        <item name="android:enforceStatusBarContrast">false</item>
     </style>
 </resources>

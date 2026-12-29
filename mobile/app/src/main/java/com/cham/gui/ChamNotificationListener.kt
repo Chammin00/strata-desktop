@@ -1,7 +1,12 @@
 package com.cham.gui
 
 import android.app.Notification
-import android.content.Intent
+import android.content.Context
+import android.media.AudioManager
+import android.media.session.MediaController
+import android.media.session.MediaSession
+import android.media.session.PlaybackState
+import android.os.Build
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import org.json.JSONArray
@@ -25,6 +30,43 @@ class ChamNotificationListener : NotificationListenerService() {
         private val otpRegex = Regex("\\b(?:code|otp|pin|verification|passcode)[^0-9]{0,16}(\\d{4,8})\\b", RegexOption.IGNORE_CASE)
         private val fallbackSixDigit = Regex("\\b(\\d{6})\\b")
 
+        @Suppress("DEPRECATION")
+        private fun extractSessionToken(notif: Notification): MediaSession.Token? {
+            val extras = notif.extras ?: return null
+            return try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    extras.getParcelable(Notification.EXTRA_MEDIA_SESSION, MediaSession.Token::class.java)
+                } else {
+                    extras.getParcelable(Notification.EXTRA_MEDIA_SESSION) as? MediaSession.Token
+                }
+            } catch (_: Exception) {
+                null
+            }
+        }
+
+        fun getActiveMediaController(ctx: Context): MediaController? {
+            val svc = instance ?: return null
+            return try {
+                val active = svc.activeNotifications ?: emptyArray()
+                val sorted = active.sortedByDescending { it.postTime }
+                var fallback: MediaController? = null
+                for (sbn in sorted) {
+                    val pkg = sbn.packageName ?: continue
+                    if (pkg == svc.packageName || pkg == "com.google.android.apps.youtube.creator") continue
+                    val notif = sbn.notification ?: continue
+                    val token = extractSessionToken(notif) ?: continue
+                    val controller = MediaController(ctx, token)
+                    if (pkg == "com.google.android.apps.youtube.music") {
+                        return controller
+                    }
+                    if (fallback == null) fallback = controller
+                }
+                fallback
+            } catch (_: Exception) {
+                null
+            }
+        }
+
         fun buildSnapshot(): JSONObject {
             val svc = instance
             val items = JSONArray()
@@ -32,11 +74,13 @@ class ChamNotificationListener : NotificationListenerService() {
             var nowPlayingTitle: String? = null
             var nowPlayingArtist: String? = null
             var nowPlayingPkg: String? = null
+            var nowPlayingActive = false
 
             if (svc != null) {
                 try {
                     val active = svc.activeNotifications ?: emptyArray()
                     val pm = svc.packageManager
+                    val audio = svc.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
                     val sorted = active.sortedByDescending { it.postTime }
 
                     for (sbn in sorted) {
@@ -51,17 +95,35 @@ class ChamNotificationListener : NotificationListenerService() {
 
                         if (title.isEmpty() && text.isEmpty()) continue
 
-                        // Capture active media for Samsung Now Bar
-                        if (nowPlayingTitle == null &&
-                            (notif.category == Notification.CATEGORY_TRANSPORT ||
-                                pkg.contains("music") ||
-                                pkg.contains("spotify") ||
-                                pkg.contains("soundcloud") ||
-                                pkg.contains("youtube"))
-                        ) {
+                        // Capture ONLY active media playback sessions — never regular YouTube/Studio like or comment alerts
+                        val token = extractSessionToken(notif)
+                        val isMediaPlayer = notif.category == Notification.CATEGORY_TRANSPORT || token != null
+                        val isYtMusic = pkg == "com.google.android.apps.youtube.music"
+                        val isCreatorAlert = pkg == "com.google.android.apps.youtube.creator"
+                        if (isMediaPlayer && !isCreatorAlert && (nowPlayingTitle == null || (isYtMusic && nowPlayingPkg != pkg))) {
                             nowPlayingTitle = title
                             nowPlayingArtist = text
                             nowPlayingPkg = pkg
+                            nowPlayingActive = if (token != null) {
+                                try {
+                                    val pbState = MediaController(svc, token).playbackState?.state
+                                    when (pbState) {
+                                        PlaybackState.STATE_PLAYING,
+                                        PlaybackState.STATE_BUFFERING,
+                                        PlaybackState.STATE_FAST_FORWARDING,
+                                        PlaybackState.STATE_REWINDING -> true
+                                        PlaybackState.STATE_PAUSED,
+                                        PlaybackState.STATE_STOPPED,
+                                        PlaybackState.STATE_NONE,
+                                        PlaybackState.STATE_ERROR -> false
+                                        else -> audio?.isMusicActive == true
+                                    }
+                                } catch (_: Exception) {
+                                    audio?.isMusicActive == true
+                                }
+                            } else {
+                                audio?.isMusicActive == true
+                            }
                         }
 
                         val appLabel = try {
@@ -99,6 +161,7 @@ class ChamNotificationListener : NotificationListenerService() {
                     .put("title", nowPlayingTitle)
                     .put("artist", nowPlayingArtist ?: "")
                     .put("packageName", nowPlayingPkg ?: "")
+                    .put("isPlaying", nowPlayingActive)
             } else {
                 JSONObject.NULL
             }

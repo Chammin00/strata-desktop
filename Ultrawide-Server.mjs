@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import http from 'node:http';
 import net from 'node:net';
 import os from 'node:os';
@@ -82,10 +83,53 @@ function getLanIp() {
   return '127.0.0.1';
 }
 
+const BRIDGE_TOKEN_FILE = path.join(
+  process.env.LOCALAPPDATA || __dirname,
+  'StrataDesktop',
+  'bridge-token.txt'
+);
+
+function loadOrCreateBridgeToken() {
+  try {
+    if (fs.existsSync(BRIDGE_TOKEN_FILE)) {
+      const existing = fs.readFileSync(BRIDGE_TOKEN_FILE, 'utf8').trim();
+      if (existing.length >= 16) return existing;
+    }
+    fs.mkdirSync(path.dirname(BRIDGE_TOKEN_FILE), { recursive: true });
+    const fresh = crypto.randomBytes(16).toString('hex');
+    fs.writeFileSync(BRIDGE_TOKEN_FILE, `${fresh}\n`, { encoding: 'utf8', mode: 0o600 });
+    return fresh;
+  } catch {
+    return crypto.randomBytes(16).toString('hex');
+  }
+}
+
+const BRIDGE_TOKEN = loadOrCreateBridgeToken();
+
+function isLoopbackRemote(req) {
+  const addr = req.socket?.remoteAddress || '';
+  return addr === '127.0.0.1' || addr === '::1' || addr === '::ffff:127.0.0.1';
+}
+
+function isBridgeAuthorized(req) {
+  if (isLoopbackRemote(req)) return true;
+  const authHeader = String(req.headers['authorization'] || '');
+  const bearer = authHeader.toLowerCase().startsWith('bearer ')
+    ? authHeader.slice(7).trim()
+    : '';
+  const provided = String(req.headers['x-cham-token'] || bearer || '').trim();
+  if (!provided || provided.length !== BRIDGE_TOKEN.length) return false;
+  try {
+    return crypto.timingSafeEqual(Buffer.from(provided, 'utf8'), Buffer.from(BRIDGE_TOKEN, 'utf8'));
+  } catch {
+    return false;
+  }
+}
+
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Cham-Token',
 };
 
 function sendJson(res, status, payload) {
@@ -420,6 +464,14 @@ const server = http.createServer(async (req, res) => {
       uiDir: UI_DIR,
       projectsRoot: PROJECTS_ROOT,
       antigravityInstalled: fs.existsSync(ANTIGRAVITY_EXE),
+      tokenRequired: true,
+    });
+  }
+
+  if (pathname.startsWith('/api/') && !isBridgeAuthorized(req)) {
+    return sendJson(res, 401, {
+      ok: false,
+      error: 'Unauthorized: missing or invalid Cham PC Bridge token.',
     });
   }
 

@@ -153,6 +153,7 @@ export interface NowPlayingInfo {
   title: string;
   artist: string;
   packageName: string;
+  isPlaying?: boolean;
 }
 
 export interface NotificationSnapshot {
@@ -174,6 +175,41 @@ export interface AutomationsConfig {
   romStudioUrl: string;
 }
 
+export interface CalendarEventItem {
+  id: string;
+  title: string;
+  startMs: number;
+  timeLabel: string;
+  dayLabel: string;
+  calendarName: string;
+}
+
+export interface CalendarSnapshot {
+  hasPermission: boolean;
+  events: CalendarEventItem[];
+}
+
+export interface DeviceHealthItem {
+  id: string;
+  title: string;
+  status: 'ok' | 'warn' | 'critical';
+  value: string;
+  detail: string;
+  fixAction?: string;
+  fixLabel?: string;
+  autoFixable?: boolean;
+}
+
+export interface DeviceHealthReport {
+  score: number;
+  grade: 'Optimal' | 'Good' | 'Attention';
+  scannedAt: number;
+  items: DeviceHealthItem[];
+  lastRepairSummary?: string;
+  cacheMb?: number;
+  batteryTempF?: number | null;
+}
+
 export interface HostMessage {
   type:
     | 'shellState'
@@ -184,6 +220,9 @@ export interface HostMessage {
     | 'openWindows'
     | 'telemetry'
     | 'recentComms'
+    | 'calendarEvents'
+    | 'vaultUnlocked'
+    | 'biometricGateResult'
     | 'notifications'
     | 'clipboard'
     | 'voiceMemo'
@@ -195,6 +234,14 @@ export interface HostMessage {
     | 'sendImageToChamBot'
     | 'sendVideoToChamBot'
     | 'motionEvent'
+    | 'openChamQuickPanel'
+    | 'goHome'
+    | 'keyboardStatus'
+    | 'chamGifs'
+    | 'homePhotos'
+    | 'deviceHealth'
+    | 'pcStatus'
+    | 'voicePrompt'
     | 'androidBack'
     | 'error';
   payload: unknown;

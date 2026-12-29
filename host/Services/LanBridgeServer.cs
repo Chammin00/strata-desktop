@@ -8,6 +8,7 @@ using System.Net.Http;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Threading;
@@ -60,6 +61,11 @@ public sealed class LanBridgeServer : IDisposable
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "ChamGUI",
         "mesh-memory.txt");
+    private readonly string _bridgeTokenPath = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "StrataDesktop",
+        "bridge-token.txt");
+    private readonly string _bridgeToken;
 
     public int Port { get; } = 8787;
     public string LocalIp { get; private set; } = "127.0.0.1";
@@ -74,6 +80,7 @@ public sealed class LanBridgeServer : IDisposable
         _onNotesUpdated = onNotesUpdated;
         _getOpenWindows = getOpenWindows;
         LocalIp = DetectLocalIpv4();
+        _bridgeToken = LoadOrCreateBridgeToken(_bridgeTokenPath);
         try
         {
             if (File.Exists(_meshMemoryPath))
@@ -83,6 +90,43 @@ public sealed class LanBridgeServer : IDisposable
             }
         }
         catch { }
+    }
+
+    private static string LoadOrCreateBridgeToken(string tokenPath)
+    {
+        try
+        {
+            if (File.Exists(tokenPath))
+            {
+                string existing = File.ReadAllText(tokenPath, Encoding.UTF8).Trim();
+                if (existing.Length >= 16) return existing;
+            }
+            string? dir = Path.GetDirectoryName(tokenPath);
+            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+            string generated = Convert.ToHexString(RandomNumberGenerator.GetBytes(16)).ToLowerInvariant();
+            File.WriteAllText(tokenPath, generated + Environment.NewLine, Encoding.UTF8);
+            return generated;
+        }
+        catch
+        {
+            return Convert.ToHexString(RandomNumberGenerator.GetBytes(16)).ToLowerInvariant();
+        }
+    }
+
+    private bool IsAuthorizedRemote(HttpListenerRequest req)
+    {
+        var remoteIp = req.RemoteEndPoint?.Address;
+        if (remoteIp != null && IPAddress.IsLoopback(remoteIp)) return true;
+        string? xToken = req.Headers["X-Cham-Token"]?.Trim();
+        string? auth = req.Headers["Authorization"]?.Trim();
+        string bearer = auth != null && auth.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)
+            ? auth.Substring(7).Trim()
+            : "";
+        string provided = !string.IsNullOrEmpty(xToken) ? xToken : bearer;
+        if (string.IsNullOrEmpty(provided)) return false;
+        byte[] a = Encoding.UTF8.GetBytes(provided);
+        byte[] b = Encoding.UTF8.GetBytes(_bridgeToken);
+        return a.Length == b.Length && CryptographicOperations.FixedTimeEquals(a, b);
     }
 
     public void UpdateLocalNotes(string notes)
@@ -138,7 +182,7 @@ public sealed class LanBridgeServer : IDisposable
         var res = ctx.Response;
         res.Headers.Add("Access-Control-Allow-Origin", "*");
         res.Headers.Add("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-        res.Headers.Add("Access-Control-Allow-Headers", "Content-Type, X-Filename");
+        res.Headers.Add("Access-Control-Allow-Headers", "Content-Type, X-Filename, Authorization, X-Cham-Token");
 
         if (req.HttpMethod == "OPTIONS")
         {
@@ -157,8 +201,16 @@ public sealed class LanBridgeServer : IDisposable
                     status = "online",
                     machineName = Environment.MachineName,
                     localIp = LocalIp,
-                    port = Port
+                    port = Port,
+                    tokenRequired = true
                 });
+                return;
+            }
+
+            if (path.StartsWith("/api/") && !IsAuthorizedRemote(req))
+            {
+                res.StatusCode = 401;
+                await WriteJsonAsync(res, new { ok = false, error = "Unauthorized: missing or invalid Cham PC Bridge token." });
                 return;
             }
 
