@@ -5,6 +5,108 @@
   if (window.__CHAM_MOBILE_COMPAT_INIT) return;
   window.__CHAM_MOBILE_COMPAT_INIT = true;
 
+  // Native Android TextToSpeech -> window.speechSynthesis polyfill
+  // Android System WebView lacks Web Speech API; this bridges native offline Android TTS cleanly
+  // (including sequential sentence chunking and onend callbacks for Car Mode & Read Chapter Aloud).
+  (function installNativeTtsPolyfill() {
+    var bridge = window.NativeTTS || window.RhelStudyBridge || window.AndroidBridge;
+    if (!bridge || typeof bridge.speak !== 'function') return;
+    var hasNativeWebSpeech = ('speechSynthesis' in window) && typeof window.speechSynthesis.speak === 'function';
+    if (hasNativeWebSpeech) {
+      try {
+        if ((window.speechSynthesis.getVoices() || []).length > 0) return;
+      } catch (_) {}
+    }
+
+    var seq = 0;
+    var queue = [];
+    var currentUtterance = null;
+    var activeId = null;
+
+    function speakNext() {
+      if (currentUtterance) return;
+      if (!queue.length) {
+        synth.speaking = false;
+        return;
+      }
+      currentUtterance = queue.shift();
+      var text = String(currentUtterance.text || '').replace(/\s+/g, ' ').trim();
+      if (!text) {
+        var empty = currentUtterance;
+        currentUtterance = null;
+        if (typeof empty.onend === 'function') { try { empty.onend({}); } catch (_) {} }
+        speakNext();
+        return;
+      }
+      synth.speaking = true;
+      activeId = 'ag_tts_' + (++seq);
+      if (typeof currentUtterance.onstart === 'function') { try { currentUtterance.onstart({}); } catch (_) {} }
+      var rate = Number(currentUtterance.rate || 1.0);
+      if (isNaN(rate) || rate < 0.5) rate = 1.0;
+      try {
+        if (typeof bridge.speakEx === 'function') bridge.speakEx(text, rate, activeId);
+        else bridge.speak(text);
+      } catch (_) {
+        window.__onNativeTtsEnd(activeId);
+      }
+    }
+
+    window.__onNativeTtsEnd = function (id) {
+      if (!activeId || (id && id !== activeId)) return;
+      var finished = currentUtterance;
+      currentUtterance = null;
+      activeId = null;
+      if (finished && typeof finished.onend === 'function') { try { finished.onend({}); } catch (_) {} }
+      speakNext();
+    };
+
+    function PolyUtterance(text) {
+      this.text = String(text || '');
+      this.rate = 1.0;
+      this.pitch = 1.0;
+      this.volume = 1.0;
+      this.lang = 'en-US';
+      this.voice = null;
+      this.onstart = null;
+      this.onend = null;
+      this.onerror = null;
+    }
+
+    var synth = {
+      speaking: false,
+      pending: false,
+      paused: false,
+      onvoiceschanged: null,
+      getVoices: function () {
+        return [{ name: 'Android Native Voice (Offline)', lang: 'en-US', voiceURI: 'native-android', default: true, localService: true }];
+      },
+      speak: function (utterance) {
+        if (!utterance) return;
+        queue.push(utterance);
+        if (!currentUtterance) speakNext();
+      },
+      cancel: function () {
+        queue = [];
+        currentUtterance = null;
+        activeId = null;
+        synth.speaking = false;
+        try {
+          if (typeof bridge.stopSpeaking === 'function') bridge.stopSpeaking();
+        } catch (_) {}
+      },
+      pause: function () { synth.cancel(); },
+      resume: function () {}
+    };
+
+    try {
+      Object.defineProperty(window, 'SpeechSynthesisUtterance', { value: PolyUtterance, configurable: true, writable: true });
+      Object.defineProperty(window, 'speechSynthesis', { value: synth, configurable: true, writable: true });
+    } catch (_) {
+      window.SpeechSynthesisUtterance = PolyUtterance;
+      window.speechSynthesis = synth;
+    }
+  })();
+
   var activeField = null;
   var pointerDownPos = null;
   var lastEnterSubmitAt = 0;

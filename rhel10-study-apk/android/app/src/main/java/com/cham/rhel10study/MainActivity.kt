@@ -6,17 +6,20 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.media.AudioAttributes
 import android.os.Build
 import android.os.Bundle
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
+import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
@@ -39,6 +42,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private lateinit var webView: WebView
     private var tts: TextToSpeech? = null
     private var ttsReady = false
+    private var pendingSpeak: Triple<String, Float, String>? = null
 
     @SuppressLint("SetJavaScriptEnabled", "ClickableViewAccessibility")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -96,6 +100,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             val bridge = StudyBridge(this@MainActivity)
             addJavascriptInterface(bridge, "RhelStudyBridge")
             addJavascriptInterface(bridge, "MobileImeBridge")
+            addJavascriptInterface(bridge, "NativeTTS")
 
             webChromeClient = WebChromeClient()
             webViewClient = object : WebViewClient() {
@@ -189,7 +194,92 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
             tts?.language = Locale.US
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                tts?.setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                        .build()
+                )
+            }
+            tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                override fun onStart(utteranceId: String?) {}
+                override fun onDone(utteranceId: String?) {
+                    notifyJsTtsEnd(utteranceId ?: "")
+                }
+                @Deprecated("Deprecated in Java")
+                override fun onError(utteranceId: String?) {
+                    notifyJsTtsEnd(utteranceId ?: "")
+                }
+                override fun onError(utteranceId: String?, errorCode: Int) {
+                    notifyJsTtsEnd(utteranceId ?: "")
+                }
+            })
             ttsReady = true
+            pendingSpeak?.let { (txt, rate, uid) ->
+                pendingSpeak = null
+                speakNative(txt, rate, uid)
+            }
+        }
+    }
+
+    private fun notifyJsTtsEnd(utteranceId: String) {
+        val safeId = utteranceId.replace("\\", "\\\\").replace("'", "\\'")
+        runOnUiThread {
+            if (::webView.isInitialized) {
+                webView.evaluateJavascript(
+                    "if(window.__onNativeTtsEnd){window.__onNativeTtsEnd('$safeId');}",
+                    null
+                )
+            }
+        }
+    }
+
+    private fun splitSpeechChunks(text: String, maxLen: Int = 1400): List<String> {
+        val clean = text.replace(Regex("\\s+"), " ").trim()
+        if (clean.isEmpty()) return emptyList()
+        if (clean.length <= maxLen) return listOf(clean)
+        val out = mutableListOf<String>()
+        var start = 0
+        while (start < clean.length) {
+            var end = minOf(start + maxLen, clean.length)
+            if (end < clean.length) {
+                val period = clean.lastIndexOf(". ", end)
+                val qmark = clean.lastIndexOf("? ", end)
+                val bang = clean.lastIndexOf("! ", end)
+                val bestBreak = maxOf(period, qmark, bang)
+                if (bestBreak > start + 200) {
+                    end = bestBreak + 1
+                } else {
+                    val sp = clean.lastIndexOf(' ', end)
+                    if (sp > start + 200) end = sp
+                }
+            }
+            val part = clean.substring(start, end).trim()
+            if (part.isNotEmpty()) out.add(part)
+            start = end
+        }
+        return out
+    }
+
+    private fun speakNative(text: String, rate: Float, utteranceId: String) {
+        runOnUiThread {
+            if (!ttsReady) {
+                pendingSpeak = Triple(text, rate, utteranceId)
+                return@runOnUiThread
+            }
+            val chunks = splitSpeechChunks(text)
+            if (chunks.isEmpty()) {
+                notifyJsTtsEnd(utteranceId)
+                return@runOnUiThread
+            }
+            val clampedRate = rate.coerceIn(0.5f, 2.0f)
+            tts?.setSpeechRate(clampedRate)
+            chunks.forEachIndexed { idx, chunk ->
+                val mode = if (idx == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
+                val uid = if (idx == chunks.lastIndex) utteranceId else "${utteranceId}_part_$idx"
+                tts?.speak(chunk, mode, null, uid)
+            }
         }
     }
 
@@ -230,14 +320,29 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
         @JavascriptInterface
         fun speak(text: String) {
-            if (ttsReady) {
-                tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "rhel10_card")
-            }
+            speakNative(text, 1.0f, "study_tts")
+        }
+
+        @JavascriptInterface
+        fun speakEx(text: String, rate: Float, utteranceId: String) {
+            speakNative(text, rate, utteranceId)
         }
 
         @JavascriptInterface
         fun stopSpeaking() {
+            pendingSpeak = null
             tts?.stop()
+        }
+
+        @JavascriptInterface
+        fun setKeepScreenOn(keepOn: Boolean) {
+            runOnUiThread {
+                if (keepOn) {
+                    window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                } else {
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                }
+            }
         }
 
         @JavascriptInterface

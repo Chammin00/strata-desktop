@@ -55,8 +55,14 @@ function Install-MobileCompatIntoAssets {
 
     $cssSrc = Join-Path $CompatSrcDir 'mobile-fold-compat.css'
     $jsSrc = Join-Path $CompatSrcDir 'mobile-fold-compat.js'
+    $flagCssSrc = Join-Path $CompatSrcDir 'flagship-study-suite.css'
+    $flagJsSrc = Join-Path $CompatSrcDir 'flagship-study-suite.js'
+    $sonicJsSrc = Join-Path $CompatSrcDir 'sonic-sfx.js'
     Copy-Item -Force -Path $cssSrc -Destination (Join-Path $AssetsRoot 'mobile-fold-compat.css')
     Copy-Item -Force -Path $jsSrc -Destination (Join-Path $AssetsRoot 'mobile-fold-compat.js')
+    if (Test-Path -Path $flagCssSrc) { Copy-Item -Force -Path $flagCssSrc -Destination (Join-Path $AssetsRoot 'flagship-study-suite.css') }
+    if (Test-Path -Path $flagJsSrc) { Copy-Item -Force -Path $flagJsSrc -Destination (Join-Path $AssetsRoot 'flagship-study-suite.js') }
+    if (Test-Path -Path $sonicJsSrc) { Copy-Item -Force -Path $sonicJsSrc -Destination (Join-Path $AssetsRoot 'sonic-sfx.js') }
 
     $htmlFiles = @(Get-ChildItem -Path $AssetsRoot -Filter '*.html' -Recurse -File -ErrorAction SilentlyContinue)
     foreach ($hf in $htmlFiles) {
@@ -65,12 +71,24 @@ function Install-MobileCompatIntoAssets {
         $prefix = if ($depth -gt 0) { ('../' * $depth) } else { './' }
 
         $content = [System.IO.File]::ReadAllText($hf.FullName)
-        if ($content -match 'mobile-fold-compat\.js') {
+        $changed = $false
+        $snippet = ''
+        if ($content -notmatch 'mobile-fold-compat\.js') {
+            $skipFlag = if ($SkipCliBar) { '<script>window.__CHAM_SKIP_CLI_BAR=true;</script>' } else { '' }
+            $snippet += "`n  <!-- Mobile & Z Fold 6 Keyboard/Responsive Compat -->`n  <link rel=`"stylesheet`" href=`"${prefix}mobile-fold-compat.css`" />`n  ${skipFlag}<script src=`"${prefix}mobile-fold-compat.js`" defer></script>`n"
+            $changed = $true
+        }
+        if ((Test-Path -Path $flagJsSrc) -and ($content -notmatch 'flagship-study-suite\.js')) {
+            $snippet += "`n  <!-- Universal Flagship Study Suite (Car Mode + Rubric + Keywords, preserves terminals) -->`n  <link rel=`"stylesheet`" href=`"${prefix}flagship-study-suite.css`" />`n  <script src=`"${prefix}flagship-study-suite.js`" defer></script>`n"
+            $changed = $true
+        }
+        if ((Test-Path -Path $sonicJsSrc) -and ($content -notmatch 'sonic-sfx\.js')) {
+            $snippet += "`n  <!-- Sonic the Hedgehog 16-bit SFX Engine -->`n  <script src=`"${prefix}sonic-sfx.js`" defer></script>`n"
+            $changed = $true
+        }
+        if (-not $changed) {
             continue
         }
-
-        $skipFlag = if ($SkipCliBar) { '<script>window.__CHAM_SKIP_CLI_BAR=true;</script>' } else { '' }
-        $snippet = "`n  <!-- Mobile & Z Fold 6 Keyboard/Responsive Compat -->`n  <link rel=`"stylesheet`" href=`"${prefix}mobile-fold-compat.css`" />`n  ${skipFlag}<script src=`"${prefix}mobile-fold-compat.js`" defer></script>`n"
 
         if ($content -match '(?i)</head>') {
             $content = [regex]::Replace($content, '(?i)</head>', ($snippet + '</head>'), 1)
@@ -135,10 +153,10 @@ $StudyApps = @(
         ApkName      = 'AWS-Cloud-Study.apk'
         AppId        = 'com.cham.awsstudy'
         Label        = 'AWS Study'
-        VersionCode  = 102
-        VersionName  = '10.2.0'
+        VersionCode  = 103
+        VersionName  = '10.3.0'
         SrcDir       = Join-Path $ProjectsRoot 'aws'
-        ExcludeFiles = @('*.ps1', '*.bat', '*.zip', '*.pdf', '*.py')
+        ExcludeFiles = @('*.ps1', '*.bat', '*.zip', '*.pdf', '*.py', '*.mp3', '*.apk', '*.md')
     },
     @{
         Key          = 'LearningStudio3D'
@@ -213,7 +231,7 @@ foreach ($app in $StudyApps) {
         Remove-Item -Recurse -Force -Path (Join-Path $appMain 'java\com\cham\rhel10study')
     }
 
-    $roboArgs = @($srcDir, $assetsUi, '/MIR', '/XD', '.git', 'node_modules', 'dist', 'build', '__pycache__', 'tools', 'scripts', '/XF') + $app.ExcludeFiles + @('/R:1', '/W:1', '/NFL', '/NDL', '/NJH', '/NJS', '/NC', '/NS')
+    $roboArgs = @($srcDir, $assetsUi, '/MIR', '/XD', '.git', 'node_modules', 'dist', 'build', '__pycache__', 'tools', 'scripts', 'commute-audio', 'android-app', 'practice-exams', '/XF') + $app.ExcludeFiles + @('/R:1', '/W:1', '/NFL', '/NDL', '/NJH', '/NJS', '/NC', '/NS')
     & robocopy @roboArgs | Out-Null
     if ($LASTEXITCODE -ge 8) { throw "Web asset sync failed for $($app.Key) ($LASTEXITCODE)" }
 
@@ -302,6 +320,12 @@ if (Test-Path -Path $BashAndroidSrc) {
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
+
     <application
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
@@ -337,8 +361,11 @@ import android.app.Activity;
 import android.content.Context;
 import android.graphics.Color;
 import android.graphics.Insets;
+import android.media.AudioAttributes;
 import android.os.Build;
 import android.os.Bundle;
+import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
@@ -346,6 +373,7 @@ import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
+import android.view.WindowManager;
 import android.view.inputmethod.InputMethodManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
@@ -353,10 +381,16 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import java.util.Locale;
 
-public class MainActivity extends Activity {
+public class MainActivity extends Activity implements TextToSpeech.OnInitListener {
     private FrameLayout rootContainer;
     private WebView webView;
+    private TextToSpeech tts;
+    private boolean ttsReady = false;
+    private String pendingText = null;
+    private float pendingRate = 1.0f;
+    private String pendingId = "bash_tts";
 
     private static final int SURFACE_BG = Color.parseColor("#0B0E14");
 
@@ -364,6 +398,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        tts = new TextToSpeech(this, this);
 
         Window window = getWindow();
         window.setStatusBarColor(SURFACE_BG);
@@ -424,6 +459,7 @@ public class MainActivity extends Activity {
         NativeBridge bridge = new NativeBridge();
         webView.addJavascriptInterface(bridge, "AndroidBridge");
         webView.addJavascriptInterface(bridge, "MobileImeBridge");
+        webView.addJavascriptInterface(bridge, "NativeTTS");
 
         rootContainer.addView(webView);
         setContentView(rootContainer);
@@ -514,7 +550,76 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    public void onInit(int status) {
+        if (status == TextToSpeech.SUCCESS && tts != null) {
+            tts.setLanguage(Locale.US);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                tts.setAudioAttributes(new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build());
+            }
+            tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+                @Override public void onStart(String utteranceId) {}
+                @Override public void onDone(String utteranceId) { notifyJsTtsEnd(utteranceId); }
+                @Override public void onError(String utteranceId) { notifyJsTtsEnd(utteranceId); }
+            });
+            ttsReady = true;
+            if (pendingText != null) {
+                String t = pendingText; float r = pendingRate; String id = pendingId;
+                pendingText = null;
+                speakNative(t, r, id);
+            }
+        }
+    }
+
+    private void notifyJsTtsEnd(String utteranceId) {
+        final String safeId = utteranceId == null ? "" : utteranceId.replace("\\", "\\\\").replace("'", "\\'");
+        runOnUiThread(() -> {
+            if (webView != null) {
+                webView.evaluateJavascript("if(window.__onNativeTtsEnd){window.__onNativeTtsEnd('" + safeId + "');}", null);
+            }
+        });
+    }
+
+    private void speakNative(String text, float rate, String utteranceId) {
+        runOnUiThread(() -> {
+            if (!ttsReady || tts == null) {
+                pendingText = text; pendingRate = rate; pendingId = utteranceId;
+                return;
+            }
+            String clean = text == null ? "" : text.replaceAll("\\s+", " ").trim();
+            if (clean.isEmpty()) { notifyJsTtsEnd(utteranceId); return; }
+            java.util.List<String> chunks = new java.util.ArrayList<>();
+            int start = 0, maxLen = 1400;
+            while (start < clean.length()) {
+                int end = Math.min(start + maxLen, clean.length());
+                if (end < clean.length()) {
+                    int best = Math.max(clean.lastIndexOf(". ", end), Math.max(clean.lastIndexOf("? ", end), clean.lastIndexOf("! ", end)));
+                    if (best > start + 200) end = best + 1;
+                    else { int sp = clean.lastIndexOf(' ', end); if (sp > start + 200) end = sp; }
+                }
+                String part = clean.substring(start, end).trim();
+                if (!part.isEmpty()) chunks.add(part);
+                start = end;
+            }
+            float clamped = Math.max(0.5f, Math.min(2.0f, rate));
+            tts.setSpeechRate(clamped);
+            for (int i = 0; i < chunks.size(); i++) {
+                int mode = (i == 0) ? TextToSpeech.QUEUE_FLUSH : TextToSpeech.QUEUE_ADD;
+                String uid = (i == chunks.size() - 1) ? utteranceId : (utteranceId + "_part_" + i);
+                tts.speak(chunks.get(i), mode, null, uid);
+            }
+        });
+    }
+
+    @Override
     protected void onDestroy() {
+        if (tts != null) {
+            tts.stop();
+            tts.shutdown();
+            tts = null;
+        }
         if (webView != null) {
             webView.destroy();
             webView = null;
@@ -523,6 +628,22 @@ public class MainActivity extends Activity {
     }
 
     private final class NativeBridge {
+        @JavascriptInterface
+        public void speak(String text) { speakNative(text, 1.0f, "bash_tts"); }
+
+        @JavascriptInterface
+        public void speakEx(String text, float rate, String utteranceId) { speakNative(text, rate, utteranceId); }
+
+        @JavascriptInterface
+        public void stopSpeaking() { pendingText = null; if (tts != null) tts.stop(); }
+
+        @JavascriptInterface
+        public void setKeepScreenOn(boolean keepOn) {
+            runOnUiThread(() -> {
+                if (keepOn) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            });
+        }
         @JavascriptInterface
         public void showKeyboard() {
             forceShowKeyboard();
