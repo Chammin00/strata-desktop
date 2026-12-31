@@ -58,11 +58,13 @@ function Install-MobileCompatIntoAssets {
     $flagCssSrc = Join-Path $CompatSrcDir 'flagship-study-suite.css'
     $flagJsSrc = Join-Path $CompatSrcDir 'flagship-study-suite.js'
     $sonicJsSrc = Join-Path $CompatSrcDir 'sonic-sfx.js'
+    $narratorJsSrc = Join-Path $CompatSrcDir 'saa-tts-polyfill.js'
     Copy-Item -Force -Path $cssSrc -Destination (Join-Path $AssetsRoot 'mobile-fold-compat.css')
     Copy-Item -Force -Path $jsSrc -Destination (Join-Path $AssetsRoot 'mobile-fold-compat.js')
     if (Test-Path -Path $flagCssSrc) { Copy-Item -Force -Path $flagCssSrc -Destination (Join-Path $AssetsRoot 'flagship-study-suite.css') }
     if (Test-Path -Path $flagJsSrc) { Copy-Item -Force -Path $flagJsSrc -Destination (Join-Path $AssetsRoot 'flagship-study-suite.js') }
     if (Test-Path -Path $sonicJsSrc) { Copy-Item -Force -Path $sonicJsSrc -Destination (Join-Path $AssetsRoot 'sonic-sfx.js') }
+    if (Test-Path -Path $narratorJsSrc) { Copy-Item -Force -Path $narratorJsSrc -Destination (Join-Path $AssetsRoot 'saa-tts-polyfill.js') }
 
     $htmlFiles = @(Get-ChildItem -Path $AssetsRoot -Filter '*.html' -Recurse -File -ErrorAction SilentlyContinue)
     foreach ($hf in $htmlFiles) {
@@ -80,6 +82,10 @@ function Install-MobileCompatIntoAssets {
         }
         if ((Test-Path -Path $flagJsSrc) -and ($content -notmatch 'flagship-study-suite\.js')) {
             $snippet += "`n  <!-- Universal Flagship Study Suite (Car Mode + Rubric + Keywords, preserves terminals) -->`n  <link rel=`"stylesheet`" href=`"${prefix}flagship-study-suite.css`" />`n  <script src=`"${prefix}flagship-study-suite.js`" defer></script>`n"
+            $changed = $true
+        }
+        if ((Test-Path -Path $narratorJsSrc) -and ($content -notmatch 'saa-tts-polyfill\.js')) {
+            $snippet += "`n  <!-- Bulletproof Lossless Narrator & Android TTS Engine -->`n  <script src=`"${prefix}saa-tts-polyfill.js`"></script>`n"
             $changed = $true
         }
         if ((Test-Path -Path $sonicJsSrc) -and ($content -notmatch 'sonic-sfx\.js')) {
@@ -391,6 +397,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     private String pendingText = null;
     private float pendingRate = 1.0f;
     private String pendingId = "bash_tts";
+    private volatile String activeUtteranceId = null;
 
     private static final int SURFACE_BG = Color.parseColor("#0B0E14");
 
@@ -561,8 +568,19 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
             }
             tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
                 @Override public void onStart(String utteranceId) {}
-                @Override public void onDone(String utteranceId) { notifyJsTtsEnd(utteranceId); }
-                @Override public void onError(String utteranceId) { notifyJsTtsEnd(utteranceId); }
+                @Override public void onDone(String utteranceId) {
+                    if (utteranceId != null && utteranceId.equals(activeUtteranceId)) {
+                        activeUtteranceId = null;
+                        notifyJsTtsEnd(utteranceId);
+                    }
+                }
+                @Override public void onError(String utteranceId) {
+                    if (utteranceId != null && utteranceId.equals(activeUtteranceId)) {
+                        activeUtteranceId = null;
+                        notifyJsTtsEnd(utteranceId);
+                    }
+                }
+                @Override public void onStop(String utteranceId, boolean interrupted) {}
             });
             ttsReady = true;
             if (pendingText != null) {
@@ -591,13 +609,13 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
             String clean = text == null ? "" : text.replaceAll("\\s+", " ").trim();
             if (clean.isEmpty()) { notifyJsTtsEnd(utteranceId); return; }
             java.util.List<String> chunks = new java.util.ArrayList<>();
-            int start = 0, maxLen = 1400;
+            int start = 0, maxLen = 320;
             while (start < clean.length()) {
                 int end = Math.min(start + maxLen, clean.length());
                 if (end < clean.length()) {
                     int best = Math.max(clean.lastIndexOf(". ", end), Math.max(clean.lastIndexOf("? ", end), clean.lastIndexOf("! ", end)));
-                    if (best > start + 200) end = best + 1;
-                    else { int sp = clean.lastIndexOf(' ', end); if (sp > start + 200) end = sp; }
+                    if (best > start + 80) end = best + 1;
+                    else { int sp = clean.lastIndexOf(' ', end); if (sp > start + 80) end = sp; }
                 }
                 String part = clean.substring(start, end).trim();
                 if (!part.isEmpty()) chunks.add(part);
@@ -605,10 +623,13 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
             }
             float clamped = Math.max(0.5f, Math.min(2.0f, rate));
             tts.setSpeechRate(clamped);
+            activeUtteranceId = utteranceId;
+            Bundle params = new Bundle();
+            params.putInt(TextToSpeech.Engine.KEY_PARAM_STREAM, android.media.AudioManager.STREAM_MUSIC);
             for (int i = 0; i < chunks.size(); i++) {
                 int mode = (i == 0) ? TextToSpeech.QUEUE_FLUSH : TextToSpeech.QUEUE_ADD;
                 String uid = (i == chunks.size() - 1) ? utteranceId : (utteranceId + "_part_" + i);
-                tts.speak(chunks.get(i), mode, null, uid);
+                tts.speak(chunks.get(i), mode, params, uid);
             }
         });
     }
@@ -635,7 +656,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         public void speakEx(String text, float rate, String utteranceId) { speakNative(text, rate, utteranceId); }
 
         @JavascriptInterface
-        public void stopSpeaking() { pendingText = null; if (tts != null) tts.stop(); }
+        public void stopSpeaking() { pendingText = null; activeUtteranceId = null; runOnUiThread(() -> { if (tts != null) tts.stop(); }); }
 
         @JavascriptInterface
         public void setKeepScreenOn(boolean keepOn) {

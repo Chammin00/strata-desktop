@@ -226,21 +226,27 @@
     car.index = 0;
   }
 
-  function speakAsync(text, token) {
+  function speakAsync(text, token, phaseLabel) {
     return new Promise(resolve => {
-      if (!('speechSynthesis' in window) || token !== car.runToken) { resolve(); return; }
-      window.speechSynthesis.cancel();
-      const useNativeFull = !!(window.NativeTTS || window.RhelStudyBridge);
-      const chunks = useNativeFull ? [String(text)] : (String(text).match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [String(text)]);
-      let i = 0;
-      function step() {
-        if (token !== car.runToken || !car.playing || i >= chunks.length) { resolve(); return; }
-        const u = new SpeechSynthesisUtterance(chunks[i++].trim());
-        u.rate = car.rate;
-        u.onend = step; u.onerror = step;
-        window.speechSynthesis.speak(u);
+      if (token !== car.runToken || !car.playing) { resolve(); return; }
+      if (window.Narrator && window.Narrator.isSupported()) {
+        window.Narrator.speak(text, {
+          rate: car.rate,
+          onChunk: (idx, total) => {
+            if (token === car.runToken && car.playing && phaseLabel) {
+              const pEl = document.getElementById('agCarPhase');
+              if (pEl) pEl.textContent = `${phaseLabel} (${idx}/${total})`;
+            }
+          }
+        }).then(() => resolve());
+        return;
       }
-      step();
+      if (!('speechSynthesis' in window)) { resolve(); return; }
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(String(text));
+      u.rate = car.rate;
+      u.onend = () => resolve(); u.onerror = () => resolve();
+      window.speechSynthesis.speak(u);
     });
   }
 
@@ -264,7 +270,7 @@
       if (!car.items.length) { stopCar(); return; }
       const it = car.items[car.index];
       updateCarCard('LISTENING — PROMPT', false);
-      await speakAsync(it.prompt, token);
+      await speakAsync(it.prompt, token, 'LISTENING — PROMPT');
       if (!car.playing || token !== car.runToken) return;
       chime('think');
       updateCarCard(`THINK NOW (${car.pauseSec}s)`, false);
@@ -272,7 +278,7 @@
       if (!car.playing || token !== car.runToken) return;
       chime('answer');
       updateCarCard('ANSWER REVEAL', true);
-      await speakAsync(`${it.answer}. ${it.trap || ''}`, token);
+      await speakAsync(`${it.answer}. ${it.trap || ''}`, token, 'ANSWER REVEAL');
       if (!car.playing || token !== car.runToken) return;
       await waitSec(1.3, token);
       if (!car.playing || token !== car.runToken) return;
@@ -329,7 +335,8 @@
   function stopCar() {
     car.playing = false; car.runToken++;
     clearInterval(car.timer);
-    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    if (window.Narrator) window.Narrator.stop();
+    else if ('speechSynthesis' in window) window.speechSynthesis.cancel();
     try { const nb = window.NativeTTS || window.RhelStudyBridge; if (nb && typeof nb.setKeepScreenOn === 'function') nb.setKeepScreenOn(false); } catch {}
     if (car.wakeLock) { try { car.wakeLock.release(); } catch {} car.wakeLock = null; }
     const btn = document.getElementById('agCarPlayBtn');
@@ -344,7 +351,8 @@
     if (delta !== 0) car.index = (car.index + delta + car.items.length) % car.items.length;
     if (car.playing) {
       car.runToken++; clearInterval(car.timer);
-      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      if (window.Narrator) window.Narrator.stop();
+    else if ('speechSynthesis' in window) window.speechSynthesis.cancel();
       carLoop(car.runToken);
     } else updateCarCard('READY', false);
   }

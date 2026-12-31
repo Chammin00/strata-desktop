@@ -43,6 +43,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private var pendingSpeak: Triple<String, Float, String>? = null
+    @Volatile private var activeUtteranceId: String? = null
 
     @SuppressLint("SetJavaScriptEnabled", "ClickableViewAccessibility")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -205,14 +206,29 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) {}
                 override fun onDone(utteranceId: String?) {
-                    notifyJsTtsEnd(utteranceId ?: "")
+                    val uid = utteranceId ?: return
+                    if (uid == activeUtteranceId) {
+                        activeUtteranceId = null
+                        notifyJsTtsEnd(uid)
+                    }
                 }
                 @Deprecated("Deprecated in Java")
                 override fun onError(utteranceId: String?) {
-                    notifyJsTtsEnd(utteranceId ?: "")
+                    val uid = utteranceId ?: return
+                    if (uid == activeUtteranceId) {
+                        activeUtteranceId = null
+                        notifyJsTtsEnd(uid)
+                    }
                 }
                 override fun onError(utteranceId: String?, errorCode: Int) {
-                    notifyJsTtsEnd(utteranceId ?: "")
+                    val uid = utteranceId ?: return
+                    if (uid == activeUtteranceId) {
+                        activeUtteranceId = null
+                        notifyJsTtsEnd(uid)
+                    }
+                }
+                override fun onStop(utteranceId: String?, interrupted: Boolean) {
+                    // Intentionally do NOT fire notifyJsTtsEnd on stop/interrupt so cancelled utterances never skip ahead
                 }
             })
             ttsReady = true
@@ -268,17 +284,21 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 pendingSpeak = Triple(text, rate, utteranceId)
                 return@runOnUiThread
             }
-            val chunks = splitSpeechChunks(text)
+            val chunks = splitSpeechChunks(text, 320)
             if (chunks.isEmpty()) {
                 notifyJsTtsEnd(utteranceId)
                 return@runOnUiThread
             }
             val clampedRate = rate.coerceIn(0.5f, 2.0f)
             tts?.setSpeechRate(clampedRate)
+            activeUtteranceId = utteranceId
+            val params = Bundle().apply {
+                putInt(TextToSpeech.Engine.KEY_PARAM_STREAM, android.media.AudioManager.STREAM_MUSIC)
+            }
             chunks.forEachIndexed { idx, chunk ->
                 val mode = if (idx == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
                 val uid = if (idx == chunks.lastIndex) utteranceId else "${utteranceId}_part_$idx"
-                tts?.speak(chunk, mode, null, uid)
+                tts?.speak(chunk, mode, params, uid)
             }
         }
     }
@@ -331,7 +351,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         @JavascriptInterface
         fun stopSpeaking() {
             pendingSpeak = null
-            tts?.stop()
+            activeUtteranceId = null
+            runOnUiThread { tts?.stop() }
         }
 
         @JavascriptInterface

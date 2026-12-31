@@ -9,6 +9,7 @@
   // Android System WebView lacks Web Speech API; this bridges native offline Android TTS cleanly
   // (including sequential sentence chunking and onend callbacks for Car Mode & Read Chapter Aloud).
   (function installNativeTtsPolyfill() {
+    if (window.__AG_NARRATOR_V2) return;
     var bridge = window.NativeTTS || window.RhelStudyBridge || window.AndroidBridge;
     if (!bridge || typeof bridge.speak !== 'function') return;
     var hasNativeWebSpeech = ('speechSynthesis' in window) && typeof window.speechSynthesis.speak === 'function';
